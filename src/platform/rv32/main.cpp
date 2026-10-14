@@ -13,6 +13,9 @@
 
 #include "agg.h"
 #include "filesystem.h"
+#include "game_mainmenu_ui.h"
+#include "image_palette.h"
+#include "screen.h"
 #include "settings.h"
 
 namespace
@@ -57,6 +60,17 @@ int main()
         return fail( "original palette load" );
     }
 
-    writeToConsole( "fheroes2 RV32 platform ready\n" );
+    fheroes2::Display & display = fheroes2::Display::instance();
+    display.setResolution( { fheroes2::Display::DEFAULT_WIDTH, fheroes2::Display::DEFAULT_HEIGHT } );
+    if ( display.empty() ) {
+        return fail( "display initialization" );
+    }
+
+    fheroes2::setGamePalette( palette );
+    display.changePalette( nullptr, true );
+    fheroes2::drawMainMenuScreen();
+    display.render();
+
+    writeToConsole( "fheroes2 RV32 original main menu ready\n" );
     return 0;
 }

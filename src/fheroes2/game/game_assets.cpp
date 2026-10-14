@@ -5662,6 +5662,24 @@ namespace
             return;
         }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        // The first bare-metal port stage uses only original ICN resources. Keeping
+        // this path separate allows the linker to discard the large collection of
+        // generated desktop assets until their dependencies are ported.
+        if ( id < ICN::LAST_VALID_FILE_ICN && !readIcnFromAgg( id ) ) {
+            _icnVsSprite[id].resize( 1 );
+            return;
+        }
+
+        if ( id == ICN::HEROES && !_icnVsSprite[id].empty() ) {
+            fheroes2::Sprite & background = _icnVsSprite[id][0];
+            background._disableTransformLayer();
+            if ( background.width() == 640 && background.height() == 480 ) {
+                background.image()[195460] = 31;
+            }
+        }
+        return;
+#else
         // Some images contain text. This text should be adapted to a chosen language.
         if ( isLanguageDependentIcnId( id ) ) {
             generateLanguageSpecificImages( id );
@@ -5685,6 +5703,7 @@ namespace
             // In order to avoid subsequent attempts to get resources from this ICN we are making it as non-empty.
             _icnVsSprite[id].resize( 1 );
         }
+#endif
     }
 
     size_t GetMaximumICNIndex( const int id )
@@ -5803,9 +5822,11 @@ namespace Assets
             return errorImage;
         }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         if ( isScaledToScreenBackgroundImage( icnId ) ) {
             return GetScaledICN( icnId, index );
         }
+#endif
 
         return _icnVsSprite[icnId][index];
     }

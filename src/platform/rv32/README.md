@@ -8,7 +8,7 @@ The emulator project includes `cmake/rv32_port.cmake`, supplies the bare-metal
 startup/runtime and hardware drivers, and links these sources into
 `fheroes2.elf`. The current entry point mounts FAT32, initializes the original
 fheroes2 AGG resource code and palette, and enters the original
-`Game::MainMenu()` implementation. The RV32 display backend copies the
+`Game::MainMenu()` and `Game::NewGame()` implementations. The RV32 display backend copies the
 resulting `Display` image to the indexed framebuffer through the blitter and
 issues a `PRESENT` notification. The RV32 `LocalEvent` backend translates the
 emulator's USB HID keyboard queue and mouse registers into normal engine
@@ -18,9 +18,11 @@ as the future hardware. Millisecond sleeps arm the timer interrupt and execute
 `WFI`, keeping idle time out of the guest instruction count.
 
 The menu currently omits audio, first-run dialogs, settings, right-click help
-and editor paths whose platform dependencies are not ported yet. Selecting a
-menu item returns the original `GameMode` to the RV32 bootstrap; connecting
-that result to the next original screen is the next port milestone.
+and editor paths whose platform dependencies are not ported yet. New Game now
+opens the original game-type dialog, Cancel returns to the main menu, and
+Standard Game advances through `Game::NewStandard()`. Other game types remain
+visible but disabled. Connecting the resulting single-player mode to the
+original scenario selector is the next port milestone.
 
 Only original ICN resources are enabled at this stage. Generated and
 language-dependent assets will be enabled as their original dependencies are

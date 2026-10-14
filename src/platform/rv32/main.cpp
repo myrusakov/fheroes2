@@ -76,7 +76,27 @@ int main()
     Game::initAnimateDelays();
 
     writeToConsole( "fheroes2 RV32 original main menu ready\n" );
-    const fheroes2::GameMode result = Game::MainMenu( false );
-    writeToConsole( result == fheroes2::GameMode::NEW_GAME ? "New Game selected\n" : "Main menu closed\n" );
+
+    fheroes2::GameMode result = fheroes2::GameMode::MAIN_MENU;
+    while ( result == fheroes2::GameMode::MAIN_MENU || result == fheroes2::GameMode::NEW_GAME ) {
+        if ( result == fheroes2::GameMode::MAIN_MENU ) {
+            result = Game::MainMenu( false );
+        }
+        else {
+            result = Game::NewGame( false );
+        }
+    }
+
+    if ( result == fheroes2::GameMode::NEW_STANDARD ) {
+        result = Game::NewStandard();
+    }
+
+    if ( result == fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER ) {
+        writeToConsole( "Standard game selected; scenario selection is the next RV32 milestone\n" );
+    }
+    else {
+        writeToConsole( "Menu flow closed\n" );
+    }
+
     return 0;
 }

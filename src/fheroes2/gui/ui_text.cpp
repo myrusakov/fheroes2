@@ -312,12 +312,19 @@ namespace
 
     std::unique_ptr<fheroes2::LanguageSwitcher> getLanguageSwitcher( const fheroes2::TextBase & text )
     {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        // The first bare-metal port uses the English AGG resources. Avoid pulling
+        // the desktop translation/font switching machinery into the guest ELF.
+        (void)text;
+        return {};
+#else
         const auto & language = text.getLanguage();
         if ( !language ) {
             return {};
         }
 
         return std::make_unique<fheroes2::LanguageSwitcher>( language.value() );
+#endif
     }
 }
 

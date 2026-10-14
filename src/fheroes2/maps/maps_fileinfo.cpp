@@ -68,19 +68,33 @@ namespace
         MapsFileInfoList result;
         result.reserve( mapFiles.size() );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const auto currentLanguage = fheroes2::SupportedLanguage::English;
+#else
         const auto currentLanguage = fheroes2::getCurrentLanguage();
+#endif
 
         // Maps made by the original French version Editor or hacked maps could contain
         // special ASCII characters that are not supposed to be there.
         // While reading the original maps we attempt to fix these characters
         // with an assumption that it might alter the original map maker text but to be true to the original game allowed characters.
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const bool fixSpecialFrenchCharacters = false;
+#else
         const bool fixSpecialFrenchCharacters
             = isOriginalMapFormat
               && ( fheroes2::getCurrentLanguage() == fheroes2::SupportedLanguage::French && fheroes2::getResourceLanguage() == fheroes2::SupportedLanguage::French );
+#endif
 
         for ( const std::string & mapFile : mapFiles ) {
             Maps::FileInfo fi;
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+            (void)isOriginalMapFormat;
+            if ( !fi.readMP2Map( mapFile, false ) ) {
+                continue;
+            }
+#else
             if ( isOriginalMapFormat ) {
                 if ( !fi.readMP2Map( mapFile, false ) ) {
                     continue;
@@ -91,6 +105,7 @@ namespace
                     continue;
                 }
             }
+#endif
 
             const int humanOnlyColorsCount = Color::Count( fi.HumanOnlyColors() );
             if ( humanOnlyColorsCount > humanPlayerCount ) {
@@ -310,13 +325,18 @@ bool Maps::FileInfo::readMP2Map( std::string filePath, const bool isForEditor )
         MP2::MP2TileInfo mp2tile;
         MP2::loadTile( fs, mp2tile );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const PlayerColor heroColor = Color::IndexToColor( std::min<uint32_t>( mp2tile.topIcnImageIndex / 7U, maxNumOfPlayers - 1U ) );
+#else
         Maps::Tile tile;
         tile.Init( mp2tile );
         tile.sortObjectParts();
+        const auto [heroColor, dummy] = getColorRaceFromHeroSprite( tile.getMainObjectPart().icnIndex );
+#endif
 
-        if ( const auto [color, dummy] = getColorRaceFromHeroSprite( tile.getMainObjectPart().icnIndex ); ( colorsAvailableForHumans & color ) == 0 ) {
-            const PlayerColorsSet side1 = colorsAvailableForHumans | color;
-            const PlayerColorsSet side2 = colorsAvailableForComp ^ color;
+        if ( ( colorsAvailableForHumans & heroColor ) == 0 ) {
+            const PlayerColorsSet side1 = colorsAvailableForHumans | heroColor;
+            const PlayerColorsSet side2 = colorsAvailableForComp ^ heroColor;
 
             FillUnions( side1, side2 );
 
@@ -731,6 +751,11 @@ MapsFileInfoList Maps::getAllMapFileInfos( const uint8_t humanPlayerCount )
 {
     ListFiles maps = Settings::FindFiles( "maps", ".mp2", false );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    MapsFileInfoList validMaps = getValidMaps( maps, humanPlayerCount, true );
+    std::sort( validMaps.begin(), validMaps.end(), Maps::FileInfo::CompareByMapName{} );
+    return validMaps;
+#else
     const bool isPOLSupported = Settings::Get().isPriceOfLoyaltySupported();
 
     if ( isPOLSupported ) {
@@ -753,6 +778,7 @@ MapsFileInfoList Maps::getAllMapFileInfos( const uint8_t humanPlayerCount )
     std::sort( validMaps.begin(), validMaps.end(), Maps::FileInfo::CompareByMapName{} );
 
     return validMaps;
+#endif
 }
 
 MapsFileInfoList Maps::getEditorMapFileInfos()

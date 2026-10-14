@@ -407,7 +407,11 @@ void ScenarioListBox::_renderMapIcon( const uint16_t size, fheroes2::Display & d
     if ( mapIconIndex == -1 ) {
         fheroes2::Image icon( 17, 17 );
         icon.reset();
+#if defined( FHEROES2_PLATFORM_RV32 )
+        fheroes2::Fill( icon, 1, 1, 15, 15, 11 );
+#else
         fheroes2::Fill( icon, 1, 1, 15, 15, fheroes2::GetColorId( 0x8D, 0x73, 0xFF ) );
+#endif
         fheroes2::Text text( _( "N" ), fheroes2::FontType::smallWhite() );
         text.draw( ( 17 - text.width() ) / 2, ( 17 - text.height() ) / 2, icon );
 
@@ -462,7 +466,9 @@ void ScenarioListBox::ActionListDoubleClick( Maps::FileInfo & /* unused */ )
 const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const bool isForEditor )
 {
     if ( all.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
         outputNoMapInTextSupportMode();
+#endif
         return nullptr;
     }
 
@@ -478,7 +484,9 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
         }
     }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     outputMapSelectionInTextSupportMode();
+#endif
 
     const CursorRestorer cursorRestorer( true, Cursor::POINTER );
 
@@ -522,6 +530,7 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
     const fheroes2::Sprite & shadow = Assets::getImage( ICN::REQSBKG, 1 );
     fheroes2::Blit( shadow, display, rt.x - fheroes2::shadowWidthPx, rt.y + fheroes2::shadowWidthPx );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     const fheroes2::Rect countPlayers( rt.x + SCENARIO_LIST_COUNT_PLAYERS_OFFSET_X, rt.y + SCENARIO_LIST_ROW_OFFSET_Y, ICON_SIZE, SCENARIO_LIST_COLUMN_HEIGHT );
     const fheroes2::Rect sizeMaps( rt.x + SCENARIO_LIST_MAP_SIZE_OFFSET_X, rt.y + SCENARIO_LIST_ROW_OFFSET_Y, ICON_SIZE, SCENARIO_LIST_COLUMN_HEIGHT );
     const fheroes2::Rect mapTypes( rt.x + SCENARIO_LIST_MAP_TYPE_OFFSET_X, rt.y + SCENARIO_LIST_ROW_OFFSET_Y, ICON_SIZE, SCENARIO_LIST_COLUMN_HEIGHT );
@@ -539,6 +548,7 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
                                         SELECTED_SCENARIO_DIFFICULTY_HEIGHT );
     const fheroes2::Rect curDescription( rt.x + SELECTED_SCENARIO_DESCRIPTION_OFFSET_X, rt.y + SELECTED_SCENARIO_DESCRIPTION_OFFSET_Y,
                                          SELECTED_SCENARIO_DESCRIPTION_BOX_WIDTH, SELECTED_SCENARIO_DESCRIPTION_HEIGHT );
+#endif
 
     fheroes2::Button buttonOk( rt.x + 140, rt.y + 410, ICN::BUTTON_SMALL_OKAY_GOOD, 0, 1 );
 
@@ -627,7 +637,15 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
 
         bool needRedraw = false;
 
-        if ( le.MouseClickLeft( buttonOk.area() ) || Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_OKAY ) || scenarioList.isDoubleClicked() ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const bool okayRequested = le.MouseClickLeft( buttonOk.area() ) || le.isKeyPressed( fheroes2::Key::KEY_ENTER ) || scenarioList.isDoubleClicked();
+        const bool cancelRequested = le.isKeyPressed( fheroes2::Key::KEY_ESCAPE );
+#else
+        const bool okayRequested = le.MouseClickLeft( buttonOk.area() ) || Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_OKAY ) || scenarioList.isDoubleClicked();
+        const bool cancelRequested = Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_CANCEL );
+#endif
+
+        if ( okayRequested ) {
             if ( !scenarioList.IsValid() ) {
                 // This could happen when all maps in this section have been deleted.
                 return nullptr;
@@ -643,10 +661,11 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
             return &( *it );
         }
 
-        if ( Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_CANCEL ) ) {
+        if ( cancelRequested ) {
             return nullptr;
         }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         if ( le.isKeyPressed( fheroes2::Key::KEY_DELETE ) && scenarioList.isSelected() ) {
             std::string msg( _( "Are you sure you want to delete the map:" ) );
             msg.append( "\n\n" );
@@ -681,10 +700,27 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
 
             needRedraw = true;
         }
+#endif
 
-        if ( le.MouseClickLeft( buttonSelectSmall.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_SMALL ) ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const bool selectSmall = le.MouseClickLeft( buttonSelectSmall.area() ) || le.isKeyPressed( fheroes2::Key::KEY_S );
+        const bool selectMedium = le.MouseClickLeft( buttonSelectMedium.area() ) || le.isKeyPressed( fheroes2::Key::KEY_M );
+        const bool selectLarge = le.MouseClickLeft( buttonSelectLarge.area() ) || le.isKeyPressed( fheroes2::Key::KEY_L );
+        const bool selectXLarge = le.MouseClickLeft( buttonSelectXLarge.area() ) || le.isKeyPressed( fheroes2::Key::KEY_X );
+        const bool selectAll = le.MouseClickLeft( buttonSelectAll.area() ) || le.isKeyPressed( fheroes2::Key::KEY_A );
+#else
+        const bool selectSmall = le.MouseClickLeft( buttonSelectSmall.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_SMALL );
+        const bool selectMedium = le.MouseClickLeft( buttonSelectMedium.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_MEDIUM );
+        const bool selectLarge = le.MouseClickLeft( buttonSelectLarge.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_LARGE );
+        const bool selectXLarge = le.MouseClickLeft( buttonSelectXLarge.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_EXTRA_LARGE );
+        const bool selectAll = le.MouseClickLeft( buttonSelectAll.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_ALL );
+#endif
+
+        if ( selectSmall ) {
             if ( small.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 fheroes2::showStandardTextMessage( "", _( "No maps exist at that size." ), Dialog::OK );
+#endif
             }
             else {
                 currentMapFilter = Maps::SMALL;
@@ -695,9 +731,11 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
                 needRedraw = true;
             }
         }
-        else if ( le.MouseClickLeft( buttonSelectMedium.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_MEDIUM ) ) {
+        else if ( selectMedium ) {
             if ( medium.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 fheroes2::showStandardTextMessage( "", _( "No maps exist at that size." ), Dialog::OK );
+#endif
             }
             else {
                 currentMapFilter = Maps::MEDIUM;
@@ -708,9 +746,11 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
                 needRedraw = true;
             }
         }
-        else if ( le.MouseClickLeft( buttonSelectLarge.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_LARGE ) ) {
+        else if ( selectLarge ) {
             if ( large.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 fheroes2::showStandardTextMessage( "", _( "No maps exist at that size." ), Dialog::OK );
+#endif
             }
             else {
                 currentMapFilter = Maps::LARGE;
@@ -721,9 +761,11 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
                 needRedraw = true;
             }
         }
-        else if ( le.MouseClickLeft( buttonSelectXLarge.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_EXTRA_LARGE ) ) {
+        else if ( selectXLarge ) {
             if ( xlarge.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 fheroes2::showStandardTextMessage( "", _( "No maps exist at that size." ), Dialog::OK );
+#endif
             }
             else {
                 currentMapFilter = Maps::XLARGE;
@@ -734,7 +776,7 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
                 needRedraw = true;
             }
         }
-        else if ( le.MouseClickLeft( buttonSelectAll.area() ) || HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_MAP_SIZE_ALL ) ) {
+        else if ( selectAll ) {
             currentMapFilter = Maps::ZERO;
 
             scenarioList.SelectMapSize( all, Maps::ZERO );
@@ -751,6 +793,7 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
         buttonSelectXLarge.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonSelectXLarge.area() ) || currentPressedButton == &buttonSelectXLarge );
         buttonSelectAll.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonSelectAll.area() ) || currentPressedButton == &buttonSelectAll );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         if ( le.isMouseRightButtonPressedInArea( buttonSelectSmall.area() ) ) {
             ShowToolTip( _( "Small Maps" ), _( "View only maps of size small (36 x 36)." ) );
         }
@@ -815,6 +858,7 @@ const Maps::FileInfo * Dialog::SelectScenario( MapsFileInfoList & all, const boo
         else if ( le.isMouseRightButtonPressedInArea( buttonOk.area() ) ) {
             ShowToolTip( _( "Okay" ), _( "Accept the choice made." ) );
         }
+#endif
 
         if ( !needRedraw && !scenarioList.IsNeedRedraw() ) {
             continue;

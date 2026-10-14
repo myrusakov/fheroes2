@@ -170,6 +170,16 @@ std::string System::GetParentDirectory( std::string_view path )
     return std::string( path.substr( 0U, separator ) );
 }
 
+std::string System::GetFileName( std::string_view path )
+{
+    while ( !path.empty() && isPathSeparator( path.back() ) ) {
+        path.remove_suffix( 1U );
+    }
+
+    const std::size_t separator = path.find_last_of( "/\\" );
+    return std::string( separator == std::string_view::npos ? path : path.substr( separator + 1U ) );
+}
+
 std::string System::concatPath( const std::string_view left, const std::string_view right )
 {
     if ( left.empty() ) {

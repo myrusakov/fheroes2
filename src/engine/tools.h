@@ -107,11 +107,23 @@ namespace fheroes2
         typename std::basic_string<CharType>::const_iterator li = lhs.begin();
         typename std::basic_string<CharType>::const_iterator ri = rhs.begin();
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         const std::locale currentGlobalLocale;
+#endif
 
         while ( li != lhs.end() && ri != rhs.end() ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+            const auto toLowerAscii = []( const CharType character ) {
+                return ( character >= static_cast<CharType>( 'A' ) && character <= static_cast<CharType>( 'Z' ) )
+                           ? static_cast<CharType>( character + static_cast<CharType>( 'a' - 'A' ) )
+                           : character;
+            };
+            const CharType lc = toLowerAscii( *li );
+            const CharType rc = toLowerAscii( *ri );
+#else
             const CharType lc = std::tolower( *li, currentGlobalLocale );
             const CharType rc = std::tolower( *ri, currentGlobalLocale );
+#endif
 
             if ( lc < rc ) {
                 return true;

@@ -746,6 +746,81 @@ namespace
         }
     }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    void copyOriginalButton( const int outputId, const int sourceId, const uint32_t releasedIndex, const uint32_t pressedIndex )
+    {
+        _icnVsSprite[outputId].resize( 2 );
+        _icnVsSprite[outputId][0] = Assets::getImage( sourceId, releasedIndex );
+        _icnVsSprite[outputId][1] = Assets::getImage( sourceId, pressedIndex );
+        if ( !_icnVsSprite[outputId][0].singleLayer() && _icnVsSprite[outputId][0].width() == _icnVsSprite[outputId][1].width()
+             && _icnVsSprite[outputId][0].height() == _icnVsSprite[outputId][1].height() ) {
+            copyTransformLayer( _icnVsSprite[outputId][0], _icnVsSprite[outputId][1] );
+        }
+    }
+
+    bool generateRv32Image( const int id )
+    {
+        switch ( id ) {
+        case ICN::BUTTON_SMALL_OKAY_GOOD:
+            copyOriginalButton( id, ICN::SPANBTN, 0, 1 );
+            return true;
+        case ICN::BUTTON_MAPSIZE_SMALL:
+            copyOriginalButton( id, ICN::REQUESTS, 9, 10 );
+            return true;
+        case ICN::BUTTON_MAPSIZE_MEDIUM:
+            copyOriginalButton( id, ICN::REQUESTS, 11, 12 );
+            return true;
+        case ICN::BUTTON_MAPSIZE_LARGE:
+            copyOriginalButton( id, ICN::REQUESTS, 13, 14 );
+            return true;
+        case ICN::BUTTON_MAPSIZE_XLARGE:
+            copyOriginalButton( id, ICN::REQUESTS, 15, 16 );
+            return true;
+        case ICN::BUTTON_MAPSIZE_ALL:
+            copyOriginalButton( id, ICN::REQUESTS, 17, 18 );
+            return true;
+        case ICN::YELLOW_FONT:
+            CopyICNWithPalette( id, ICN::FONT, PAL::PaletteType::YELLOW_FONT );
+            return true;
+        case ICN::YELLOW_SMALLFONT:
+            CopyICNWithPalette( id, ICN::SMALFONT, PAL::PaletteType::YELLOW_FONT );
+            return true;
+        case ICN::MAP_TYPE_ICON: {
+            _icnVsSprite[id].resize( 3 );
+            for ( fheroes2::Sprite & icon : _icnVsSprite[id] ) {
+                icon._disableTransformLayer();
+                icon.resize( 17, 17 );
+                icon.fill( 0 );
+            }
+
+            constexpr uint32_t sourceIndices[] = { 6, 90, 101 };
+            for ( uint32_t i = 0; i < 3; ++i ) {
+                const fheroes2::Sprite & source = Assets::getImage( ICN::ARTFX, sourceIndices[i] );
+                if ( !source.empty() ) {
+                    Resize( source, 0, 0, source.width(), source.height(), _icnVsSprite[id][i], 1, 1, 15, 15 );
+                }
+            }
+            return true;
+        }
+        default:
+            return false;
+        }
+    }
+
+    void prepareRv32Font( const int id )
+    {
+        auto & images = _icnVsSprite[id];
+        if ( images.size() < 96 ) {
+            return;
+        }
+
+        // Original FONT.ICN indexes printable characters starting at space.
+        // Text expects a direct byte-to-sprite mapping, so reserve 0..31.
+        const fheroes2::Sprite firstSprite{ images[0] };
+        images.insert( images.begin(), 32, firstSprite );
+    }
+#endif
+
     void generateDefaultImages( const int id )
     {
         switch ( id ) {
@@ -5663,12 +5738,19 @@ namespace
         }
 
 #if defined( FHEROES2_PLATFORM_RV32 )
-        // The first bare-metal port stage uses only original ICN resources. Keeping
-        // this path separate allows the linker to discard the large collection of
-        // generated desktop assets until their dependencies are ported.
+        if ( generateRv32Image( id ) ) {
+            return;
+        }
+
+        // The bare-metal port uses original ICN resources and only generates the
+        // small set of derivative images needed by the currently connected UI.
         if ( id < ICN::LAST_VALID_FILE_ICN && !readIcnFromAgg( id ) ) {
             _icnVsSprite[id].resize( 1 );
             return;
+        }
+
+        if ( id == ICN::FONT || id == ICN::SMALFONT ) {
+            prepareRv32Font( id );
         }
 
         if ( id == ICN::HEROES && !_icnVsSprite[id].empty() ) {

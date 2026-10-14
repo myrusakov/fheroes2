@@ -12,9 +12,12 @@
 #include <vector>
 
 #include "agg.h"
+#include "cursor.h"
 #include "filesystem.h"
-#include "game_mainmenu_ui.h"
+#include "game.h"
+#include "game_delays.h"
 #include "image_palette.h"
+#include "localevent.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -68,9 +71,12 @@ int main()
 
     fheroes2::setGamePalette( palette );
     display.changePalette( nullptr, true );
-    fheroes2::drawMainMenuScreen();
-    display.render();
+    LocalEvent::initEventEngine();
+    LocalEvent::Get().setGlobalMouseMotionEventHook( Cursor::updateCursorPosition );
+    Game::initAnimateDelays();
 
     writeToConsole( "fheroes2 RV32 original main menu ready\n" );
+    const fheroes2::GameMode result = Game::MainMenu( false );
+    writeToConsole( result == fheroes2::GameMode::NEW_GAME ? "New Game selected\n" : "Main menu closed\n" );
     return 0;
 }

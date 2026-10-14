@@ -246,10 +246,14 @@ void Game::runMainGameLoop()
 
 fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
 {
+#if defined( FHEROES2_PLATFORM_RV32 )
+    (void)isFirstGameRun;
+#else
     // Stop all sounds, but not the music
     AudioManager::stopSounds();
 
     AudioManager::PlayMusicAsync( MUS::MAINMENU, Music::PlaybackMode::RESUME_AND_PLAY_INFINITE );
+#endif
 
     Settings & conf = Settings::Get();
 
@@ -262,6 +266,7 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
 
     fheroes2::drawMainMenuScreen();
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     if ( isFirstGameRun ) {
         // Fade in Main Menu image before showing messages. This also resets the "need fade" state to have no fade-in after these messages.
         fheroes2::validateFadeInAndRender();
@@ -293,6 +298,7 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
     }
 
     outputMainMenuInTextSupportMode();
+#endif
 
     LocalEvent & le = LocalEvent::Get();
 
@@ -315,7 +321,11 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
     buttonCredits.draw();
     buttonQuit.draw();
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    display.render();
+#else
     fheroes2::validateFadeInAndRender();
+#endif
 
     const double scaleX = static_cast<double>( display.width() ) / fheroes2::Display::DEFAULT_WIDTH;
     const double scaleY = static_cast<double>( display.height() ) / fheroes2::Display::DEFAULT_HEIGHT;
@@ -351,12 +361,16 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
 
     while ( true ) {
         if ( !le.HandleEvents( true, true ) ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+            break;
+#else
             if ( Game::processExitEvent() == fheroes2::GameMode::QUIT_GAME ) {
                 break;
             }
             else {
                 continue;
             }
+#endif
         }
 
         bool redrawScreen = false;
@@ -386,22 +400,51 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
             display.render();
         }
 
-        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_NEW_GAME ) || le.MouseClickLeft( buttonNewGame.area() ) ) {
+        if (
+#if !defined( FHEROES2_PLATFORM_RV32 )
+            HotKeyPressEvent( HotKeyEvent::MAIN_MENU_NEW_GAME ) ||
+#else
+            le.isKeyPressed( fheroes2::Key::KEY_N ) ||
+#endif
+            le.MouseClickLeft( buttonNewGame.area() ) ) {
             return fheroes2::GameMode::NEW_GAME;
         }
 
-        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_LOAD_GAME ) || le.MouseClickLeft( buttonLoadGame.area() ) ) {
+        if (
+#if !defined( FHEROES2_PLATFORM_RV32 )
+            HotKeyPressEvent( HotKeyEvent::MAIN_MENU_LOAD_GAME ) ||
+#else
+            le.isKeyPressed( fheroes2::Key::KEY_L ) ||
+#endif
+            le.MouseClickLeft( buttonLoadGame.area() ) ) {
             return fheroes2::GameMode::LOAD_GAME;
         }
 
-        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_HIGHSCORES ) || le.MouseClickLeft( buttonHighScores.area() ) ) {
+        if (
+#if !defined( FHEROES2_PLATFORM_RV32 )
+            HotKeyPressEvent( HotKeyEvent::MAIN_MENU_HIGHSCORES ) ||
+#else
+            le.isKeyPressed( fheroes2::Key::KEY_H ) ||
+#endif
+            le.MouseClickLeft( buttonHighScores.area() ) ) {
             return fheroes2::GameMode::HIGHSCORES_STANDARD;
         }
 
-        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_CREDITS ) || le.MouseClickLeft( buttonCredits.area() ) ) {
+        if (
+#if !defined( FHEROES2_PLATFORM_RV32 )
+            HotKeyPressEvent( HotKeyEvent::MAIN_MENU_CREDITS ) ||
+#else
+            le.isKeyPressed( fheroes2::Key::KEY_C ) ||
+#endif
+            le.MouseClickLeft( buttonCredits.area() ) ) {
             return fheroes2::GameMode::CREDITS;
         }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        if ( le.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) || le.isKeyPressed( fheroes2::Key::KEY_Q ) || le.MouseClickLeft( buttonQuit.area() ) ) {
+            return fheroes2::GameMode::QUIT_GAME;
+        }
+#else
         if ( HotKeyPressEvent( HotKeyEvent::GLOBAL_APP_QUIT ) || HotKeyPressEvent( HotKeyEvent::DEFAULT_CANCEL ) || le.MouseClickLeft( buttonQuit.area() ) ) {
             if ( Game::processExitEvent() == fheroes2::GameMode::QUIT_GAME ) {
                 return fheroes2::GameMode::QUIT_GAME;
@@ -416,7 +459,9 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
         if ( isPOLPresent && ( HotKeyPressEvent( HotKeyEvent::EDITOR_MAIN_MENU ) || le.MouseClickLeft( buttonEditor.area() ) ) ) {
             return fheroes2::GameMode::EDITOR_MAIN_MENU;
         }
+#endif
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         // right info
         if ( le.isMouseRightButtonPressedInArea( buttonQuit.area() ) ) {
             fheroes2::showStandardTextMessage( _( "Quit" ), _( "Quit Heroes of Might and Magic II and return to the operating system." ), Dialog::ZERO );
@@ -441,6 +486,7 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
         else if ( le.isMouseRightButtonPressedInArea( settingsArea ) ) {
             fheroes2::showStandardTextMessage( _( "Game Settings" ), _( "Change language, resolution and settings of the game." ), Dialog::ZERO );
         }
+#endif
 
         if ( validateAnimationDelay( DelayType::MAIN_MENU_DELAY ) ) {
             const fheroes2::Sprite & lantern12 = Assets::getImage( ICN::SHNGANIM, ICN::getAnimatedIcnIndex( ICN::SHNGANIM, 0, lantern_frame ) );

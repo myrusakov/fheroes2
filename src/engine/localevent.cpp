@@ -31,6 +31,7 @@
 #include <set>
 #include <utility>
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
 // Managing compiler warnings for SDL headers
 #if defined( __GNUC__ )
 #pragma GCC diagnostic push
@@ -58,12 +59,15 @@
 #if defined( __GNUC__ )
 #pragma GCC diagnostic pop
 #endif
+#endif
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "audio.h"
 #include "exception.h"
+#include "render_processor.h"
+#endif
 #include "image.h"
 #include "logging.h"
-#include "render_processor.h"
 #include "screen.h"
 
 namespace
@@ -274,6 +278,315 @@ namespace
     }
 }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+namespace EventProcessing
+{
+    namespace
+    {
+        constexpr uintptr_t keyboardStatusRegister = 0x10004000U;
+        constexpr uintptr_t keyboardEventRegister = 0x10004004U;
+        constexpr uintptr_t mouseXRegister = 0x10004008U;
+        constexpr uintptr_t mouseYRegister = 0x1000400CU;
+        constexpr uintptr_t mouseButtonsRegister = 0x10004010U;
+        constexpr uintptr_t mouseWheelRegister = 0x10004014U;
+        constexpr uintptr_t mouseSequenceRegister = 0x10004018U;
+        constexpr uintptr_t inputControlRegister = 0x1000401CU;
+
+        constexpr uint32_t keyboardCountMask = 0xFFU;
+        constexpr uint32_t keyboardOverflow = 1U << 31U;
+        constexpr uint32_t keyboardCodeMask = 0xFFFFU;
+        constexpr uint32_t keyboardPressed = 1U << 16U;
+        constexpr uint32_t clearKeyboardOverflow = 1U << 1U;
+        constexpr uint32_t clearMouseWheel = 1U << 2U;
+
+        constexpr uint32_t mouseButtonLeft = 1U;
+        constexpr uint32_t mouseButtonRight = 1U << 1U;
+        constexpr uint32_t mouseButtonMiddle = 1U << 2U;
+        constexpr uint32_t mouseButtonBackward = 1U << 3U;
+        constexpr uint32_t mouseButtonForward = 1U << 4U;
+
+        uint32_t readMmio32( const uintptr_t address )
+        {
+            return *reinterpret_cast<volatile const uint32_t *>( address );
+        }
+
+        void writeMmio32( const uintptr_t address, const uint32_t value )
+        {
+            *reinterpret_cast<volatile uint32_t *>( address ) = value;
+        }
+
+        fheroes2::Key getKeyFromUsbHid( const uint32_t code )
+        {
+            if ( code >= 0x04U && code <= 0x1DU ) {
+                return static_cast<fheroes2::Key>( static_cast<int32_t>( fheroes2::Key::KEY_A ) + static_cast<int32_t>( code - 0x04U ) );
+            }
+            if ( code >= 0x1EU && code <= 0x26U ) {
+                return static_cast<fheroes2::Key>( static_cast<int32_t>( fheroes2::Key::KEY_1 ) + static_cast<int32_t>( code - 0x1EU ) );
+            }
+            if ( code >= 0x3AU && code <= 0x45U ) {
+                return static_cast<fheroes2::Key>( static_cast<int32_t>( fheroes2::Key::KEY_F1 ) + static_cast<int32_t>( code - 0x3AU ) );
+            }
+            if ( code >= 0x59U && code <= 0x61U ) {
+                return static_cast<fheroes2::Key>( static_cast<int32_t>( fheroes2::Key::KEY_KP_1 ) + static_cast<int32_t>( code - 0x59U ) );
+            }
+
+            switch ( code ) {
+            case 0x27U:
+                return fheroes2::Key::KEY_0;
+            case 0x28U:
+            case 0x58U:
+                return fheroes2::Key::KEY_ENTER;
+            case 0x29U:
+                return fheroes2::Key::KEY_ESCAPE;
+            case 0x2AU:
+                return fheroes2::Key::KEY_BACKSPACE;
+            case 0x2BU:
+                return fheroes2::Key::KEY_TAB;
+            case 0x2CU:
+                return fheroes2::Key::KEY_SPACE;
+            case 0x2DU:
+                return fheroes2::Key::KEY_MINUS;
+            case 0x2EU:
+                return fheroes2::Key::KEY_EQUALS;
+            case 0x2FU:
+                return fheroes2::Key::KEY_LEFT_BRACKET;
+            case 0x30U:
+                return fheroes2::Key::KEY_RIGHT_BRACKET;
+            case 0x31U:
+                return fheroes2::Key::KEY_BACKSLASH;
+            case 0x33U:
+                return fheroes2::Key::KEY_SEMICOLON;
+            case 0x34U:
+                return fheroes2::Key::KEY_QUOTE;
+            case 0x35U:
+                return fheroes2::Key::KEY_BACKQUOTE;
+            case 0x36U:
+                return fheroes2::Key::KEY_COMMA;
+            case 0x37U:
+                return fheroes2::Key::KEY_PERIOD;
+            case 0x38U:
+                return fheroes2::Key::KEY_SLASH;
+            case 0x46U:
+                return fheroes2::Key::KEY_PRINT;
+            case 0x4AU:
+                return fheroes2::Key::KEY_HOME;
+            case 0x4BU:
+                return fheroes2::Key::KEY_PAGE_UP;
+            case 0x4CU:
+                return fheroes2::Key::KEY_DELETE;
+            case 0x4DU:
+                return fheroes2::Key::KEY_END;
+            case 0x4EU:
+                return fheroes2::Key::KEY_PAGE_DOWN;
+            case 0x4FU:
+                return fheroes2::Key::KEY_RIGHT;
+            case 0x50U:
+                return fheroes2::Key::KEY_LEFT;
+            case 0x51U:
+                return fheroes2::Key::KEY_DOWN;
+            case 0x52U:
+                return fheroes2::Key::KEY_UP;
+            case 0x54U:
+                return fheroes2::Key::KEY_KP_DIVIDE;
+            case 0x55U:
+                return fheroes2::Key::KEY_KP_MULTIPLY;
+            case 0x56U:
+                return fheroes2::Key::KEY_KP_MINUS;
+            case 0x57U:
+                return fheroes2::Key::KEY_KP_PLUS;
+            case 0x62U:
+                return fheroes2::Key::KEY_KP_0;
+            case 0x63U:
+                return fheroes2::Key::KEY_KP_PERIOD;
+            case 0x67U:
+                return fheroes2::Key::KEY_KP_EQUALS;
+            case 0xE0U:
+                return fheroes2::Key::KEY_LEFT_CONTROL;
+            case 0xE1U:
+                return fheroes2::Key::KEY_LEFT_SHIFT;
+            case 0xE2U:
+                return fheroes2::Key::KEY_LEFT_ALT;
+            case 0xE4U:
+                return fheroes2::Key::KEY_RIGHT_CONTROL;
+            case 0xE5U:
+                return fheroes2::Key::KEY_RIGHT_SHIFT;
+            case 0xE6U:
+                return fheroes2::Key::KEY_RIGHT_ALT;
+            default:
+                return fheroes2::Key::NONE;
+            }
+        }
+
+        int32_t modifierForKey( const fheroes2::Key key )
+        {
+            switch ( key ) {
+            case fheroes2::Key::KEY_LEFT_CONTROL:
+            case fheroes2::Key::KEY_RIGHT_CONTROL:
+                return fheroes2::KeyModifier::KEY_MODIFIER_CTRL;
+            case fheroes2::Key::KEY_LEFT_SHIFT:
+            case fheroes2::Key::KEY_RIGHT_SHIFT:
+                return fheroes2::KeyModifier::KEY_MODIFIER_SHIFT;
+            case fheroes2::Key::KEY_LEFT_ALT:
+            case fheroes2::Key::KEY_RIGHT_ALT:
+                return fheroes2::KeyModifier::KEY_MODIFIER_ALT;
+            default:
+                return fheroes2::KeyModifier::KEY_MODIFIER_NONE;
+            }
+        }
+    }
+
+    class EventEngine
+    {
+    public:
+        static void initEvents()
+        {
+            writeMmio32( inputControlRegister, clearKeyboardOverflow | clearMouseWheel );
+        }
+
+        static void initTouchpad()
+        {
+            // The RV32 display backend always uses the software-rendered cursor.
+        }
+
+        static int32_t getCurrentKeyModifiers()
+        {
+            return currentKeyModifiers();
+        }
+
+        void initController()
+        {
+            // Game controllers are not part of the RV32 input device yet.
+        }
+
+        void closeController()
+        {
+            // Game controllers are not part of the RV32 input device yet.
+        }
+
+        bool isControllerValid() const
+        {
+            return false;
+        }
+
+        static void sleep( const uint32_t milliseconds )
+        {
+            fheroes2::delayforMs( milliseconds );
+        }
+
+        bool handleEvents( LocalEvent & eventHandler, const bool /* allowExit */, bool & updateDisplay )
+        {
+            updateDisplay = false;
+
+            const uint32_t mouseSequence = readMmio32( mouseSequenceRegister );
+            if ( !_mouseInitialized || mouseSequence != _previousMouseSequence ) {
+                const fheroes2::Point position{ static_cast<int32_t>( readMmio32( mouseXRegister ) ), static_cast<int32_t>( readMmio32( mouseYRegister ) ) };
+                const uint32_t buttons = readMmio32( mouseButtonsRegister );
+
+                if ( !_mouseInitialized || position != _previousMousePosition ) {
+                    eventHandler.onMouseMotionEvent( position );
+                }
+
+                processMouseButton( eventHandler, buttons, mouseButtonLeft, LocalEvent::MouseButtonType::MOUSE_BUTTON_LEFT, position );
+                processMouseButton( eventHandler, buttons, mouseButtonMiddle, LocalEvent::MouseButtonType::MOUSE_BUTTON_MIDDLE, position );
+                processMouseButton( eventHandler, buttons, mouseButtonRight, LocalEvent::MouseButtonType::MOUSE_BUTTON_RIGHT, position );
+                processExtraMouseButton( eventHandler, buttons, mouseButtonBackward, fheroes2::Key::KEY_MOUSE_BUTTON_BACKWARD );
+                processExtraMouseButton( eventHandler, buttons, mouseButtonForward, fheroes2::Key::KEY_MOUSE_BUTTON_FORWARD );
+
+                const int32_t wheel = static_cast<int32_t>( readMmio32( mouseWheelRegister ) );
+                if ( wheel != 0 ) {
+                    eventHandler.onMouseWheelEvent( { 0, wheel } );
+                    writeMmio32( inputControlRegister, clearMouseWheel );
+                }
+
+                _previousMousePosition = position;
+                _previousMouseButtons = buttons;
+                _previousMouseSequence = mouseSequence;
+                _mouseInitialized = true;
+            }
+
+            const uint32_t keyboardStatus = readMmio32( keyboardStatusRegister );
+            if ( ( keyboardStatus & keyboardOverflow ) != 0U ) {
+                writeMmio32( inputControlRegister, clearKeyboardOverflow );
+            }
+            if ( ( keyboardStatus & keyboardCountMask ) != 0U ) {
+                const uint32_t rawEvent = readMmio32( keyboardEventRegister );
+                const fheroes2::Key key = getKeyFromUsbHid( rawEvent & keyboardCodeMask );
+                if ( key != fheroes2::Key::NONE ) {
+                    const bool isPressed = ( rawEvent & keyboardPressed ) != 0U;
+                    const int32_t modifier = modifierForKey( key );
+                    if ( modifier != fheroes2::KeyModifier::KEY_MODIFIER_NONE ) {
+                        if ( isPressed ) {
+                            currentKeyModifiers() |= modifier;
+                        }
+                        else {
+                            currentKeyModifiers() &= ~modifier;
+                        }
+                    }
+
+                    eventHandler.onKeyboardEvent( key, currentKeyModifiers(),
+                                                  isPressed ? LocalEvent::KeyboardEventState::KEY_DOWN : LocalEvent::KeyboardEventState::KEY_UP );
+                }
+            }
+
+            return true;
+        }
+
+        static const char * getKeyName( const fheroes2::Key key )
+        {
+            switch ( key ) {
+            case fheroes2::Key::KEY_ENTER:
+                return "Enter";
+            case fheroes2::Key::KEY_ESCAPE:
+                return "Escape";
+            case fheroes2::Key::KEY_SPACE:
+                return "Space";
+            case fheroes2::Key::KEY_LEFT:
+                return "Left";
+            case fheroes2::Key::KEY_RIGHT:
+                return "Right";
+            case fheroes2::Key::KEY_UP:
+                return "Up";
+            case fheroes2::Key::KEY_DOWN:
+                return "Down";
+            case fheroes2::Key::KEY_MOUSE_BUTTON_BACKWARD:
+                return "Mouse Backward";
+            case fheroes2::Key::KEY_MOUSE_BUTTON_FORWARD:
+                return "Mouse Forward";
+            default:
+                return "Key";
+            }
+        }
+
+    private:
+        static int32_t & currentKeyModifiers()
+        {
+            static int32_t modifiers = fheroes2::KeyModifier::KEY_MODIFIER_NONE;
+            return modifiers;
+        }
+
+        void processMouseButton( LocalEvent & eventHandler, const uint32_t buttons, const uint32_t buttonMask, const LocalEvent::MouseButtonType type,
+                                 const fheroes2::Point & position ) const
+        {
+            if ( ( ( buttons ^ _previousMouseButtons ) & buttonMask ) != 0U ) {
+                eventHandler.onMouseButtonEvent( ( buttons & buttonMask ) != 0U, type, position );
+            }
+        }
+
+        void processExtraMouseButton( LocalEvent & eventHandler, const uint32_t buttons, const uint32_t buttonMask, const fheroes2::Key key ) const
+        {
+            if ( ( ( buttons ^ _previousMouseButtons ) & buttonMask ) != 0U ) {
+                eventHandler.onKeyboardEvent( key, currentKeyModifiers(),
+                                              ( buttons & buttonMask ) != 0U ? LocalEvent::KeyboardEventState::KEY_DOWN : LocalEvent::KeyboardEventState::KEY_UP );
+            }
+        }
+
+        bool _mouseInitialized{ false };
+        uint32_t _previousMouseSequence{ 0 };
+        uint32_t _previousMouseButtons{ 0 };
+        fheroes2::Point _previousMousePosition;
+    };
+}
+#else
 namespace EventProcessing
 {
     std::set<uint32_t> eventTypeStatus;
@@ -1080,8 +1393,7 @@ namespace EventProcessing
                 // PS Vita has two touchpads: front and rear. The ID of the front touchpad must match the value of
                 // 'SDL_TouchID' used in the 'SDL_AddTouch()' call in the 'VITA_InitTouch()' function in this SDL2
                 // source file: video/vita/SDL_vitatouch.c.
-                constexpr SDL_TouchID frontTouchpadDeviceID
-                {
+                constexpr SDL_TouchID frontTouchpadDeviceID{
 #if SDL_VERSION_ATLEAST( 2, 30, 7 )
                     1
 #else
@@ -1161,6 +1473,7 @@ namespace EventProcessing
         }
     };
 }
+#endif
 
 namespace fheroes2
 {
@@ -1276,7 +1589,11 @@ bool LocalEvent::HandleEvents( const bool sleepAfterEventProcessing /* = true */
     fheroes2::Display & display = fheroes2::Display::instance();
 
     // To maintain color cycling animation we need to render the whole frame with an updated palette.
-    if ( isDisplayRefreshRequired || fheroes2::RenderProcessor::instance().isCyclingUpdateRequired() ) {
+    if ( isDisplayRefreshRequired
+#if !defined( FHEROES2_PLATFORM_RV32 )
+         || fheroes2::RenderProcessor::instance().isCyclingUpdateRequired()
+#endif
+    ) {
         renderRoi = { 0, 0, display.width(), display.height() };
     }
     else {
@@ -1317,12 +1634,16 @@ bool LocalEvent::HandleEvents( const bool sleepAfterEventProcessing /* = true */
 
 void LocalEvent::StopSounds()
 {
+#if !defined( FHEROES2_PLATFORM_RV32 )
     Audio::Mute();
+#endif
 }
 
 void LocalEvent::ResumeSounds()
 {
+#if !defined( FHEROES2_PLATFORM_RV32 )
     Audio::Unmute();
+#endif
 }
 
 void LocalEvent::onMouseWheelEvent( fheroes2::Point position )

@@ -9,10 +9,25 @@
  ***************************************************************************/
 
 #include "ai_personality.h"
+#include "ai_planner.h"
+#include "skill.h"
 
 AI::Personality AI::getRandomPersonality()
 {
     // Scenario setup only needs a valid initial personality. The gameplay
     // random generator is introduced together with world initialization.
     return Personality::WARRIOR;
+}
+
+AI::Planner & AI::Planner::Get()
+{
+    static Planner planner;
+    return planner;
+}
+
+void AI::Planner::revealFog( const Maps::Tile &, const Kingdom & ) {}
+
+Skill::Secondary AI::Planner::pickSecondarySkill( const Heroes &, const Skill::Secondary & left, const Skill::Secondary & right )
+{
+    return left.isValid() ? left : right;
 }

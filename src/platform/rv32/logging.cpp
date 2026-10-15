@@ -16,4 +16,14 @@ namespace Logging
     {
         return {};
     }
+
+    int getDebugLevel()
+    {
+        return 0;
+    }
+}
+
+bool IS_DEBUG( const int, const int )
+{
+    return false;
 }

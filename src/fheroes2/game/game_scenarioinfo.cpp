@@ -67,9 +67,7 @@
 #include "ui_text.h"
 #include "ui_tool.h"
 #include "ui_window.h"
-#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "world.h"
-#endif
 
 namespace
 {
@@ -513,7 +511,6 @@ namespace
         return result;
     }
 
-#if !defined( FHEROES2_PLATFORM_RV32 )
     fheroes2::GameMode LoadNewMap()
     {
         Settings & conf = Settings::Get();
@@ -528,11 +525,18 @@ namespace
             }
 
             fheroes2::drawMainMenuScreen();
+#if !defined( FHEROES2_PLATFORM_RV32 )
             fheroes2::showStandardTextMessage( _( "Warning" ), _( "The map is corrupted or doesn't exist." ), Dialog::OK );
+#endif
             return fheroes2::GameMode::MAIN_MENU;
         }
 
         assert( mapInfo.version == GameVersion::RESURRECTION );
+#if defined( FHEROES2_PLATFORM_RV32 )
+        // The RV32 port currently reads original MP2/MX2 maps. Resurrection
+        // maps use a different format and will be enabled separately.
+        return fheroes2::GameMode::MAIN_MENU;
+#else
         if ( world.loadResurrectionMap( mapInfo.filename ) ) {
             return fheroes2::GameMode::START_GAME;
         }
@@ -540,8 +544,8 @@ namespace
         fheroes2::drawMainMenuScreen();
         fheroes2::showStandardTextMessage( _( "Warning" ), _( "The map is corrupted or doesn't exist." ), Dialog::OK );
         return fheroes2::GameMode::MAIN_MENU;
-    }
 #endif
+    }
 }
 
 fheroes2::GameMode Game::SelectScenario( const uint8_t humanPlayerCount )
@@ -575,13 +579,7 @@ fheroes2::GameMode Game::SelectScenario( const uint8_t humanPlayerCount )
         return result;
     }
 
-#if defined( FHEROES2_PLATFORM_RV32 )
-    // World loading is the next RV32 milestone. The original scenario setup
-    // has already stored the chosen map, difficulty and player parameters.
-    return fheroes2::GameMode::START_GAME;
-#else
     return LoadNewMap();
-#endif
 }
 
 int32_t Game::GetStep4Player( const int32_t currentId, const int32_t width, const int32_t totalCount )

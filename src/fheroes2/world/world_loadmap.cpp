@@ -78,6 +78,7 @@ namespace
 
     Artifact getUltimateArtifact()
     {
+#if !defined( FHEROES2_PLATFORM_RV32 )
         if ( Settings::Get().isCampaignGameType() ) {
             const Campaign::ScenarioVictoryCondition victoryCondition = Campaign::getCurrentScenarioVictoryCondition();
             if ( victoryCondition == Campaign::ScenarioVictoryCondition::OBTAIN_ULTIMATE_CROWN ) {
@@ -87,6 +88,7 @@ namespace
                 return Artifact::SPHERE_NEGATION;
             }
         }
+#endif
 
         return Artifact::Rand( Artifact::ART_ULTIMATE );
     }

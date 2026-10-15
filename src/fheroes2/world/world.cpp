@@ -1171,7 +1171,9 @@ std::list<Route::Step> World::getPath( const Heroes & hero, int targetIndex )
 void World::resetPathfinder()
 {
     _pathfinder.reset();
+#if !defined( FHEROES2_PLATFORM_RV32 )
     AI::Planner::Get().resetPathfinder();
+#endif
 }
 
 void World::updatePassabilities()

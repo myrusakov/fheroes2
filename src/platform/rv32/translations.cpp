@@ -77,3 +77,27 @@ void StringReplaceWithLowercase( std::string & workString, const char * pattern,
         workString.replace( position, std::strlen( pattern ), Translation::StringLower( replacement ) );
     }
 }
+
+namespace fheroes2
+{
+    SupportedLanguage getResourceLanguage()
+    {
+        return SupportedLanguage::English;
+    }
+
+    SupportedLanguage getCurrentLanguage()
+    {
+        return SupportedLanguage::English;
+    }
+
+    SupportedLanguage getLanguageFromAbbreviation( const std::string & )
+    {
+        return SupportedLanguage::English;
+    }
+
+    void fixFrenchCharactersForMP2Map( std::string & )
+    {
+        // The first RV32 port uses the English resource set. The desktop
+        // implementation only rewrites bytes from the original French assets.
+    }
+}

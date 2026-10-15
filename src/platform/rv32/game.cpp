@@ -15,15 +15,21 @@
 #include <string>
 #include <vector>
 
+#include "army.h"
 #include "difficulty.h"
+#include "game_auto_playtest.h"
+#include "game_hotkeys.h"
+#include "game_static.h"
 #include "maps_fileinfo.h"
 #include "players.h"
 #include "settings.h"
+#include "tools.h"
 
 namespace
 {
     std::string lastMapFileName;
     std::vector<Player> savedPlayers;
+    uint32_t adventureMapAnimationIndex = 0U;
 }
 
 int Game::getDifficulty()
@@ -118,4 +124,50 @@ uint32_t Game::GetRating()
     }
 
     return rating;
+}
+
+uint32_t Game::GetLostTownDays()
+{
+    return GameStatic::GetGameOverLostDays();
+}
+
+uint32_t Game::getAdventureMapAnimationIndex()
+{
+    return adventureMapAnimationIndex;
+}
+
+void Game::updateAdventureMapAnimationIndex()
+{
+    ++adventureMapAnimationIndex;
+}
+
+bool Game::UpdateSoundsOnFocusUpdate()
+{
+    return false;
+}
+
+void Game::EnvironmentSoundMixer() {}
+
+void Game::OpenCastleDialog( Castle &, const bool, const bool ) {}
+
+void Game::OpenHeroesDialog( Heroes &, const bool, const bool, const bool ) {}
+
+bool Game::HotKeyHoldEvent( const HotKeyEvent )
+{
+    return false;
+}
+
+std::string Game::formatMonsterCount( const uint32_t count, const bool isDetailedView, const bool abbreviateNumber )
+{
+    if ( isDetailedView ) {
+        return abbreviateNumber ? fheroes2::abbreviateNumber( count ) : std::to_string( count );
+    }
+
+    return Army::SizeString( count );
+}
+
+fheroes2::AutoPlaytest & fheroes2::AutoPlaytest::instance()
+{
+    static AutoPlaytest playtest;
+    return playtest;
 }

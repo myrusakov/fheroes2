@@ -770,6 +770,30 @@ namespace
         case ICN::BUTTON_SMALL_CANCEL_GOOD:
             copyOriginalButton( id, ICN::CPANEL, 8, 9 );
             return true;
+        case ICN::UNIFORM_GOOD_OKAY_BUTTON:
+            copyOriginalButton( id, ICN::SYSTEM, 1, 2 );
+            return true;
+        case ICN::UNIFORM_EVIL_OKAY_BUTTON:
+            copyOriginalButton( id, ICN::SYSTEME, 1, 2 );
+            return true;
+        case ICN::UNIFORM_GOOD_CANCEL_BUTTON:
+            copyOriginalButton( id, ICN::SYSTEM, 3, 4 );
+            return true;
+        case ICN::UNIFORM_EVIL_CANCEL_BUTTON:
+            copyOriginalButton( id, ICN::SYSTEME, 3, 4 );
+            return true;
+        case ICN::BUTTON_SMALL_YES_GOOD:
+            copyOriginalButton( id, ICN::SYSTEM, 5, 6 );
+            return true;
+        case ICN::BUTTON_SMALL_YES_EVIL:
+            copyOriginalButton( id, ICN::SYSTEME, 5, 6 );
+            return true;
+        case ICN::BUTTON_SMALL_NO_GOOD:
+            copyOriginalButton( id, ICN::SYSTEM, 7, 8 );
+            return true;
+        case ICN::BUTTON_SMALL_NO_EVIL:
+            copyOriginalButton( id, ICN::SYSTEME, 7, 8 );
+            return true;
         case ICN::BUTTON_MAPSIZE_SMALL:
             copyOriginalButton( id, ICN::REQUESTS, 9, 10 );
             return true;
@@ -5777,6 +5801,19 @@ namespace
         if ( id < ICN::LAST_VALID_FILE_ICN && !readIcnFromAgg( id ) ) {
             _icnVsSprite[id].resize( 1 );
             return;
+        }
+
+        // The adventure button controller switches to these extra frames for
+        // action and inactive movement states. Desktop builds generate custom
+        // horse artwork for them in processICN(). Keep the RV32 asset pipeline
+        // small by providing correctly sized fallbacks from the original horse
+        // button until the complete derivative-image pipeline is linked.
+        if ( ( id == ICN::ADVBTNS || id == ICN::ADVEBTNS ) && _icnVsSprite[id].size() == 16 ) {
+            _icnVsSprite[id].resize( 20 );
+            _icnVsSprite[id][16] = _icnVsSprite[id][2];
+            _icnVsSprite[id][17] = _icnVsSprite[id][3];
+            _icnVsSprite[id][18] = _icnVsSprite[id][2];
+            _icnVsSprite[id][19] = _icnVsSprite[id][3];
         }
 
         if ( id == ICN::FONT || id == ICN::SMALFONT ) {

@@ -142,6 +142,11 @@ bool System::isHandheldDevice()
     return false;
 }
 
+bool System::isVirtualKeyboardSupported()
+{
+    return false;
+}
+
 void System::appendOSSpecificDirectories( std::vector<std::string> & ) {}
 
 std::string System::GetConfigDirectory( const std::string_view )

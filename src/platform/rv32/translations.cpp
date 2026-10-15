@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <vector>
 
+#include "dialog_language_selection.h"
 #include "ui_language.h"
 
 namespace
@@ -90,10 +92,32 @@ namespace fheroes2
         return SupportedLanguage::English;
     }
 
+    std::vector<SupportedLanguage> getSupportedLanguages()
+    {
+        return { SupportedLanguage::English };
+    }
+
+    const char * getLanguageName( const SupportedLanguage )
+    {
+        return "English";
+    }
+
+    const char * getLanguageAbbreviation( const SupportedLanguage )
+    {
+        return "en";
+    }
+
     SupportedLanguage getLanguageFromAbbreviation( const std::string & )
     {
         return SupportedLanguage::English;
     }
+
+    SupportedLanguage selectLanguage( const std::vector<SupportedLanguage> &, const SupportedLanguage currentLanguage, const bool )
+    {
+        return currentLanguage;
+    }
+
+    void updateAlphabet( const std::string & ) {}
 
     void fixFrenchCharactersForMP2Map( std::string & )
     {

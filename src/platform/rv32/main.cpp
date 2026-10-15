@@ -15,9 +15,11 @@
 #include "cursor.h"
 #include "filesystem.h"
 #include "game.h"
+#include "game_assets.h"
 #include "game_delays.h"
 #include "game_interface.h"
 #include "heroes.h"
+#include "icn.h"
 #include "image_palette.h"
 #include "kingdom.h"
 #include "localevent.h"
@@ -25,6 +27,7 @@
 #include "maps_fileinfo.h"
 #include "maps_tiles.h"
 #include "mp2.h"
+#include "resource.h"
 #include "route.h"
 #include "screen.h"
 #include "settings.h"
@@ -75,6 +78,9 @@ namespace
         }
 
         Settings & settings = Settings::Get();
+        if ( !settings.Save( Settings::configFileName ) ) {
+            return fail( "in-memory configuration save" );
+        }
         settings.setCurrentMapInfo( maps.front() );
         settings.GetPlayers().SetStartGame();
 
@@ -105,6 +111,33 @@ namespace
         }
 
         Heroes & hero = *heroes.front();
+        if ( !hero.GetArmy().isValid() || hero.GetArmy().GetOccupiedSlotCount() == 0 ) {
+            return fail( "hero army setup" );
+        }
+
+        writeToConsole( "fheroes2 hero army OK stacks=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( hero.GetArmy().GetOccupiedSlotCount() ) );
+        writeToConsole( "\n" );
+
+        const fheroes2::Sprite & inactiveMovementButton = Assets::getImage( ICN::ADVBTNS, 18 );
+        if ( inactiveMovementButton.width() != 36 || inactiveMovementButton.height() != 36 ) {
+            return fail( "inactive movement button asset" );
+        }
+
+        const fheroes2::Sprite & heroDialogExitButton = Assets::getImage( ICN::HSBTNS, 2 );
+        if ( heroDialogExitButton.empty() ) {
+            return fail( "hero dialog exit button asset" );
+        }
+
+        const int dialogButtonIcnIds[] = { ICN::UNIFORM_GOOD_OKAY_BUTTON, ICN::UNIFORM_GOOD_CANCEL_BUTTON, ICN::BUTTON_SMALL_YES_GOOD, ICN::BUTTON_SMALL_NO_GOOD };
+        for ( const int icnId : dialogButtonIcnIds ) {
+            const fheroes2::Sprite & releasedButton = Assets::getImage( icnId, 0 );
+            const fheroes2::Sprite & pressedButton = Assets::getImage( icnId, 1 );
+            if ( releasedButton.empty() || pressedButton.empty() ) {
+                return fail( "dialog button asset" );
+            }
+        }
+
         const int32_t sourceIndex = hero.GetIndex();
         int32_t destinationIndex = -1;
 
@@ -160,6 +193,29 @@ namespace
         writeUnsignedToConsole( hero.GetMovePoints() );
         writeToConsole( "\n" );
 
+        int32_t resourceIndex = -1;
+        for ( int32_t tileIndex = 0; tileIndex < world.getSize(); ++tileIndex ) {
+            if ( world.getTile( tileIndex ).getMainObjectType() == MP2::OBJ_RESOURCE ) {
+                resourceIndex = tileIndex;
+                break;
+            }
+        }
+
+        if ( resourceIndex < 0 ) {
+            return fail( "map resource lookup" );
+        }
+
+        const Funds fundsBefore = hero.GetKingdom().GetFunds();
+        hero.Action( resourceIndex );
+        const Funds & fundsAfter = hero.GetKingdom().GetFunds();
+        if ( fundsAfter == fundsBefore || world.getTile( resourceIndex ).getMainObjectType() == MP2::OBJ_RESOURCE ) {
+            return fail( "resource action" );
+        }
+
+        writeToConsole( "fheroes2 original resource action OK tile=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( resourceIndex ) );
+        writeToConsole( "\n" );
+
         return 0;
     }
 #endif
@@ -196,6 +252,13 @@ int main()
     display.changePalette( nullptr, true );
     LocalEvent::initEventEngine();
     LocalEvent::Get().setGlobalMouseMotionEventHook( Cursor::updateCursorPosition );
+
+    // The desktop default (5) renders up to 32 intermediate adventure-map
+    // frames for every tile, which is far too expensive for the first
+    // interpreted RV32 target.  Start at speed 10, which keeps the original
+    // movement and action logic but skips the cosmetic per-pixel walk
+    // animation.  The player can lower it from System Options for comparison.
+    Settings::Get().SetHeroesMoveSpeed( 10 );
     Game::initAnimateDelays();
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
@@ -205,29 +268,29 @@ int main()
     writeToConsole( "fheroes2 RV32 original main menu ready\n" );
 
     fheroes2::GameMode result = fheroes2::GameMode::MAIN_MENU;
-    while ( result == fheroes2::GameMode::MAIN_MENU || result == fheroes2::GameMode::NEW_GAME || result == fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER ) {
+    while ( true ) {
         if ( result == fheroes2::GameMode::MAIN_MENU ) {
             result = Game::MainMenu( false );
         }
         else if ( result == fheroes2::GameMode::NEW_GAME ) {
             result = Game::NewGame( false );
         }
-        else {
+        else if ( result == fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER ) {
             result = Game::SelectScenario( 1 );
         }
-
-        if ( result == fheroes2::GameMode::NEW_STANDARD ) {
+        else if ( result == fheroes2::GameMode::NEW_STANDARD ) {
             result = Game::NewStandard();
+        }
+        else if ( result == fheroes2::GameMode::START_GAME ) {
+            writeToConsole( "Selected MP2 world loaded\n" );
+            result = Game::StartGame();
+        }
+        else {
+            break;
         }
     }
 
-    if ( result == fheroes2::GameMode::START_GAME ) {
-        writeToConsole( "Selected MP2 world loaded\n" );
-        Game::StartGame();
-    }
-    else {
-        writeToConsole( "Menu flow closed\n" );
-    }
+    writeToConsole( "Menu flow closed\n" );
 
     return 0;
 }

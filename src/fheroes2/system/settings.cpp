@@ -383,6 +383,12 @@ bool Settings::Read( const std::string & filePath )
 
 bool Settings::Save( const std::string_view fileName ) const
 {
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // The current RV32 FAT32 layer is intentionally read-only. Keep settings
+    // changes for the running session without trying to create /fheroes2.cfg.
+    (void)fileName;
+    return true;
+#else
     if ( fileName.empty() ) {
         return false;
     }
@@ -397,6 +403,7 @@ bool Settings::Save( const std::string_view fileName ) const
     fileStream.putRaw( data.data(), data.size() );
 
     return true;
+#endif
 }
 
 std::string Settings::getOptionsString() const

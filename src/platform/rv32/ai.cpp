@@ -8,16 +8,11 @@
  *   (at your option) any later version.                                   *
  ***************************************************************************/
 
+#include "ai_hero_action.h"
 #include "ai_personality.h"
 #include "ai_planner.h"
+#include "castle.h"
 #include "skill.h"
-
-AI::Personality AI::getRandomPersonality()
-{
-    // Scenario setup only needs a valid initial personality. The gameplay
-    // random generator is introduced together with world initialization.
-    return Personality::WARRIOR;
-}
 
 AI::Planner & AI::Planner::Get()
 {
@@ -30,6 +25,12 @@ void AI::Planner::revealFog( const Maps::Tile &, const Kingdom & ) {}
 void AI::Planner::HeroesBeginMovement( Heroes & ) {}
 
 void AI::Planner::HeroesActionNewPosition( Heroes & ) {}
+
+void AI::Planner::CastlePreBattle( Castle & ) {}
+
+void AI::Planner::HeroesPreBattle( HeroBase &, const bool ) {}
+
+void AI::HeroesAction( Heroes &, const int32_t ) {}
 
 Skill::Secondary AI::Planner::pickSecondarySkill( const Heroes &, const Skill::Secondary & left, const Skill::Secondary & right )
 {

@@ -742,6 +742,14 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
 #if defined( FHEROES2_PLATFORM_RV32 )
     conf.SetCurrentColor( static_cast<PlayerColor>( Players::HumanColors() ) );
 
+    // A freshly loaded MP2 map starts at day zero. The regular desktop turn
+    // loop advances it before entering HumanTurn(); do the same here so daily
+    // state is initialized and the status panel is allowed to draw its day,
+    // funds and focused-army sections.
+    if ( world.CountDay() == 0 ) {
+        world.NewDay();
+    }
+
     reset();
     _radar.Build();
     _radar.SetHide( false );
@@ -814,6 +822,20 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
                 _statusPanel.QueueEventProcessing();
             }
+            else if ( events.isMouseCursorPosInArea( _buttonsPanel.GetRect() ) ) {
+                const fheroes2::GameMode buttonResult = _buttonsPanel.queueEventProcessing();
+                if ( buttonResult == fheroes2::GameMode::END_TURN ) {
+                    fheroes2::showStandardTextMessage( _( "End Turn" ), _( "Turn processing is not available in the current RV32 milestone yet." ), Dialog::OK );
+                    setRedraw( REDRAW_BUTTONS | REDRAW_STATUS );
+                }
+                else if ( buttonResult == fheroes2::GameMode::LOAD_GAME ) {
+                    fheroes2::showStandardTextMessage( _( "Load Game" ), _( "Loading saved games is not available in the current RV32 milestone yet." ), Dialog::OK );
+                    setRedraw( REDRAW_BUTTONS | REDRAW_STATUS );
+                }
+                else if ( buttonResult != fheroes2::GameMode::CANCEL ) {
+                    return buttonResult;
+                }
+            }
             else if ( events.isMouseCursorPosInArea( _iconsPanel.GetRect() ) ) {
                 _iconsPanel.queueEventProcessing();
             }
@@ -862,6 +884,20 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
                     }
 
                     if ( focusedHero->Move( conf.HeroesMoveSpeed() == 10 ) ) {
+                        // At jump speed the original game still renders the
+                        // complete adventure viewport after every tile.  A
+                        // software RV32 redraw costs tens of millions of
+                        // instructions, so finish the already approved route
+                        // before producing its final frame.  Heroes::Move()
+                        // still visits every tile and applies movement cost,
+                        // fog and object actions normally.
+                        if ( conf.HeroesMoveSpeed() == 10 ) {
+                            while ( focusedHero->isMoveEnabled() && focusedHero->Move( true ) ) {
+                                // All state changes are performed by the
+                                // original movement routine.
+                            }
+                        }
+
                         RedrawLocker redrawLocker( *this );
                         _gameArea.SetCenter( focusedHero->GetCenter() );
                     }

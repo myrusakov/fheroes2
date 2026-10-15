@@ -1276,16 +1276,28 @@ void Interface::GameArea::runSingleObjectAnimation( const std::shared_ptr<BaseOb
 
     addObjectAnimationInfo( info );
 
-    LocalEvent & le = LocalEvent::Get();
     fheroes2::Display & display = fheroes2::Display::instance();
     Interface::AdventureMap & adventureMapInterface = Interface::AdventureMap::Get();
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // Redrawing the whole adventure viewport for every alpha step costs
+    // billions of RV32 instructions. Complete the cosmetic transition at
+    // once and render its final state; the original gameplay state change is
+    // still performed by the animation-info destructor.
+    while ( !info->isAnimationCompleted() ) {
+        info->update();
+    }
+    adventureMapInterface.redraw( Interface::REDRAW_GAMEAREA );
+    display.render();
+#else
+    LocalEvent & le = LocalEvent::Get();
     while ( le.HandleEvents( Game::isDelayNeeded( { Game::DelayType::HEROES_PICKUP_DELAY } ) ) && !info->isAnimationCompleted() ) {
         if ( Game::validateAnimationDelay( Game::DelayType::HEROES_PICKUP_DELAY ) ) {
             adventureMapInterface.redraw( Interface::REDRAW_GAMEAREA );
             display.render();
         }
     }
+#endif
 }
 
 Interface::ObjectFadingOutInfo::~ObjectFadingOutInfo()

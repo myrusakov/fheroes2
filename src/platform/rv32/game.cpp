@@ -18,18 +18,26 @@
 #include "army.h"
 #include "difficulty.h"
 #include "game_auto_playtest.h"
+#include "game_exit.h"
 #include "game_hotkeys.h"
+#include "game_interface.h"
+#include "game_io.h"
+#include "game_over.h"
 #include "game_static.h"
+#include "heroes.h"
 #include "maps_fileinfo.h"
 #include "players.h"
 #include "settings.h"
 #include "tools.h"
+#include "ui_language.h"
 
 namespace
 {
     std::string lastMapFileName;
     std::vector<Player> savedPlayers;
     uint32_t adventureMapAnimationIndex = 0U;
+    bool displayFadeInPending = true;
+    bool updateSoundsOnFocusUpdate = false;
 }
 
 int Game::getDifficulty()
@@ -141,20 +149,111 @@ void Game::updateAdventureMapAnimationIndex()
     ++adventureMapAnimationIndex;
 }
 
+bool Game::validateDisplayFadeIn()
+{
+    const bool shouldFadeIn = displayFadeInPending;
+    displayFadeInPending = false;
+    return shouldFadeIn;
+}
+
+void Game::setDisplayFadeIn()
+{
+    displayFadeInPending = true;
+}
+
+uint32_t Game::GetWhirlpoolPercent()
+{
+    return GameStatic::GetLostOnWhirlpoolPercent();
+}
+
+PlayerColorsSet Game::GetKingdomColors()
+{
+    return Settings::Get().GetPlayers().GetColors();
+}
+
+PlayerColorsSet Game::GetActualKingdomColors()
+{
+    return Settings::Get().GetPlayers().GetActualColors();
+}
+
+void Game::PlayPickupSound() {}
+
 bool Game::UpdateSoundsOnFocusUpdate()
 {
-    return false;
+    return updateSoundsOnFocusUpdate;
+}
+
+void Game::SetUpdateSoundsOnFocusUpdate( const bool update )
+{
+    updateSoundsOnFocusUpdate = update;
 }
 
 void Game::EnvironmentSoundMixer() {}
 
-void Game::OpenCastleDialog( Castle &, const bool, const bool ) {}
+void Game::restoreSoundsForCurrentFocus() {}
 
-void Game::OpenHeroesDialog( Heroes &, const bool, const bool, const bool ) {}
+fheroes2::GameMode Game::SelectCampaignScenario( const fheroes2::GameMode, const bool )
+{
+    return fheroes2::GameMode::CANCEL;
+}
 
-bool Game::HotKeyHoldEvent( const HotKeyEvent )
+fheroes2::GameMode Game::processExitEvent()
+{
+    return fheroes2::GameMode::QUIT_GAME;
+}
+
+bool Game::QuickSave()
 {
     return false;
+}
+
+bool Game::Save( const std::string &, const bool )
+{
+    return false;
+}
+
+GameOver::Result & GameOver::Result::Get()
+{
+    static Result result;
+    return result;
+}
+
+void GameOver::Result::Reset()
+{
+    _colors = PlayerColorsSet{ 0 };
+    result = GameOver::COND_NONE;
+}
+
+fheroes2::GameMode GameOver::Result::checkGameOver()
+{
+    return fheroes2::GameMode::CANCEL;
+}
+
+const char * GameOver::GetString( const uint32_t )
+{
+    return "";
+}
+
+std::vector<fheroes2::LocalizedString> GameOver::GetActualDescription( const uint32_t, const std::optional<fheroes2::SupportedLanguage> )
+{
+    return {};
+}
+
+void Game::OpenCastleDialog( Castle &, const bool, const bool ) {}
+
+void Game::OpenHeroesDialog( Heroes & hero, const bool updateFocus, const bool renderBackgroundDialog, const bool )
+{
+    // The complete desktop wrapper also supports cycling through heroes and
+    // dismissing them.  Keep those two operations disabled until the normal
+    // multi-turn game loop is available, but use the original hero dialog so
+    // the army, artifacts, skills and their controls are real fheroes2 code.
+    hero.OpenDialog( false, false, true, true, renderBackgroundDialog, false, fheroes2::getLanguageFromAbbreviation( Settings::Get().getGameLanguage() ) );
+
+    Interface::AdventureMap & adventureMapInterface = Interface::AdventureMap::Get();
+    if ( updateFocus ) {
+        adventureMapInterface.SetFocus( &hero, false );
+    }
+    adventureMapInterface.RedrawFocus();
 }
 
 std::string Game::formatMonsterCount( const uint32_t count, const bool isDetailedView, const bool abbreviateNumber )

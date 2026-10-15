@@ -10,30 +10,52 @@ startup/runtime and hardware drivers, and links these sources into
 fheroes2 AGG resource code and palette, and enters the original menu, scenario
 selection, MP2 world loader and adventure-map implementations. The first RV32
 adventure-map loop supports selecting heroes and castles, selecting a hero
-path, executing it with the original hero movement and camera animation, map
-scrolling, radar navigation, the icon lists and status-panel input. Movement
+path, executing it with the original hero movement, map scrolling, radar
+navigation, the icon lists, status-panel input and the original eight-button
+panel. The hero button and a double click on a hero open the original hero
+screen, including the loaded army, artifacts and skills. The original kingdom
+overview and adventure, file and system option dialogs are linked as well.
+Hero dismissal and switching from inside the hero screen remain disabled until
+the normal multi-turn loop is available. Movement
 updates world tile occupancy, movement points and fog through the original
-`Heroes` implementation. The RV32 display backend copies the resulting
-`Display` image to the indexed framebuffer through the blitter and issues a
-`PRESENT` notification. The RV32 `LocalEvent` backend translates the
+`Heroes` implementation. Reaching a map object now enters the original
+`Heroes::Action()` dispatcher. Resource, artifact, skill, morale, luck,
+dwelling, capture, teleport and other adventure actions use the original game
+rules and dialogs. The complete original battle module and its battle AI are
+linked as well; audio calls cross an intentionally silent RV32 platform
+boundary. Cosmetic object fade-in/fade-out transitions advance directly to
+their final state on RV32: thirteen full adventure-map redraws for one pickup
+would otherwise cost billions of guest instructions. The underlying original
+object action and world mutation are unchanged. The RV32 display backend
+copies the resulting `Display` image to the
+indexed framebuffer through the blitter and issues a `PRESENT` notification.
+The RV32 `LocalEvent` backend translates the
 emulator's USB HID keyboard queue and mouse registers into normal engine
 events. It drains queued mouse transitions together so a host-side click cannot
 turn into a long press while the emulated guest renders a frame. Engine delays
 use the emulated machine's monotonic microsecond timer, so button input and the
 original lantern animation share the same virtual time as the future hardware.
 Millisecond sleeps arm the timer interrupt and execute `WFI`, keeping idle time
-out of the guest instruction count.
+out of the guest instruction count. The RV32 port starts hero movement at speed
+10, which skips the expensive per-pixel walking frames while retaining route
+and action logic. At that speed an approved route is evaluated tile by tile but
+presented once at its final position instead of redrawing the full viewport
+after every tile. System Options can lower the speed for comparison.
 
-The port currently omits audio, first-run dialogs, settings, right-click help
-and editor paths whose platform dependencies are not ported yet. Interactive
-map-object actions currently stop movement without applying the action. Hero
-and castle dialogs, adventure-map action buttons, turn processing and AI are
-also intentionally disabled until their original dependencies are added. Other
-game types remain visible but disabled.
+The port currently omits audio output, first-run dialogs and editor paths whose
+platform dependencies are not ported yet. Castle screens, save/load data, turn
+processing and strategic-map AI remain disabled. File Options is present, but
+saving is intentionally reported as unavailable rather than writing an
+incomplete save. System-option changes apply to the current run; they are not
+written to `fheroes2.cfg` while the RV32 FAT32 layer is read-only. Other game
+types remain visible but disabled.
 
-Only original ICN resources are enabled at this stage. Generated and
-language-dependent assets will be enabled as their original dependencies are
-added to the port manifest. The temporary RV32 ICN decoder translation unit is
-the platform-independent decoder from `engine/image_tool.cpp`; it is separate
+Original ICN resources and the small set of RV32-side derivatives required by
+the connected screens are enabled at this stage. This includes the extra
+adventure movement-button states and a real hit area for the hero dialog's
+vertical Exit button. The complete generated and language-dependent asset
+pipeline will be enabled as its remaining dependencies are added to the port
+manifest. The temporary RV32 ICN decoder translation unit is the
+platform-independent decoder from `engine/image_tool.cpp`; it is separate
 because the rest of that desktop file imports and exports images through SDL.
 

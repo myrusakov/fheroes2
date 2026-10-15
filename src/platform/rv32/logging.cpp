@@ -21,6 +21,13 @@ namespace Logging
     {
         return 0;
     }
+
+    bool isTextSupportModeEnabled()
+    {
+        return false;
+    }
+
+    void setTextSupportMode( const bool ) {}
 }
 
 bool IS_DEBUG( const int, const int )

@@ -8,18 +8,13 @@
  *   (at your option) any later version.                                   *
  ***************************************************************************/
 
+#include <string>
+
+#include "audio.h"
 #include "audio_manager.h"
-#include "castle.h"
 #include "dialog.h"
-#include "game_interface.h"
-#include "heroes.h"
-#include "heroes_base.h"
-#include "mp2.h"
+#include "dialog_resolution.h"
 #include "mus.h"
-#include "skill.h"
-#include "spell_book.h"
-#include "ui_dialog.h"
-#include "world.h"
 
 int AudioManager::PlaySound( const int )
 {
@@ -30,56 +25,48 @@ void AudioManager::PlayMusicAsync( const int, const Music::PlaybackMode ) {}
 
 void AudioManager::PlaySoundAsync( const int ) {}
 
-int MUS::FromGround( const int )
+AudioManager::MusicRestorer::MusicRestorer()
+    : _music( MUS::UNKNOWN )
+{}
+
+AudioManager::MusicRestorer::~MusicRestorer() = default;
+
+bool AudioManager::isExternalMusicFileAvailable( const int )
 {
-    return MUS::UNKNOWN;
+    return false;
 }
 
-void Dialog::ArtifactSetAssembled( const ArtifactSetData & ) {}
+void AudioManager::PlayMusic( const int, const Music::PlaybackMode ) {}
 
-int Dialog::LevelUpSelectSkill( const std::string &, const int, const Skill::Secondary & first, const Skill::Secondary & second, Heroes & )
+void AudioManager::ResetAudio() {}
+
+void AudioManager::PlayCurrentMusic() {}
+
+bool Audio::isValid()
 {
-    return first.isValid() ? first.Skill() : second.Skill();
+    return false;
 }
 
-int fheroes2::showStandardTextMessage( std::string, std::string, const int buttons, const std::vector<const DialogElement *> & )
+bool Mixer::isPlaying( const int )
 {
-    if ( ( buttons & Dialog::YES ) != 0 ) {
-        return Dialog::YES;
-    }
-
-    return ( buttons & Dialog::OK ) != 0 ? Dialog::OK : Dialog::ZERO;
+    return false;
 }
 
-void Heroes::ScoutRadar() const
+void Mixer::setVolume( const int ) {}
+
+bool Music::isPlaying()
 {
-    Interface::AdventureMap::Get().setRedraw( Interface::REDRAW_RADAR );
+    return false;
 }
 
-void Heroes::Action( const int tileIndex )
-{
-    const MP2::MapObjectType objectType = world.getTile( tileIndex ).getMainObjectType( tileIndex != GetIndex() );
-    const bool isActionObject = isShipMaster() ? MP2::isWaterActionObject( objectType ) : MP2::isInGameActionObject( objectType );
+void Music::setVolume( const int ) {}
 
-    if ( isActionObject || objectType == MP2::OBJ_EVENT ) {
-        SetMove( false );
-        ShowPath( false );
-        SetModes( ACTION );
-    }
+std::string Dialog::SelectFileSave()
+{
+    return {};
 }
 
-void SpellBook::resetState()
+bool Dialog::SelectResolution()
 {
-    _startSpellIndex = 0;
-    _spellFilter = Filter::ADVN;
+    return false;
 }
-
-void Dialog::QuickInfoAtPosition( const Castle &, const fheroes2::Point & ) {}
-
-void Dialog::QuickInfoAtPosition( const HeroBase &, const fheroes2::Point & ) {}
-
-void Dialog::QuickInfo( const Maps::Tile & ) {}
-
-void Dialog::QuickInfo( const Castle & ) {}
-
-void Dialog::QuickInfo( const HeroBase &, const std::optional<bool> ) {}

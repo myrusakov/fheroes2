@@ -400,8 +400,16 @@ int Heroes::OpenDialog( const bool readonly, const bool fade, const bool disable
 
     // Exit button.
     dst_pt.x = dialogRoi.x + 602;
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // The RV32 port does not link the complete derivative-image pipeline yet.
+    // Use the original HSBTNS frames so the button has a real hit area and a
+    // pressed state instead of the zero-sized fallback image.
+    const fheroes2::Sprite & exitReleased = Assets::getImage( ICN::HSBTNS, 2 );
+    fheroes2::ButtonSprite buttonExit( dst_pt.x, dst_pt.y - exitReleased.height() / 2, exitReleased, Assets::getImage( ICN::HSBTNS, 3 ) );
+#else
     const fheroes2::Sprite & exitReleased = Assets::getImage( ICN::BUTTON_VERTICAL_EXIT, 0 );
     fheroes2::ButtonSprite buttonExit( dst_pt.x, dst_pt.y - exitReleased.height() / 2, exitReleased, Assets::getImage( ICN::BUTTON_VERTICAL_EXIT, 1 ) );
+#endif
 
     LocalEvent & le = LocalEvent::Get();
 

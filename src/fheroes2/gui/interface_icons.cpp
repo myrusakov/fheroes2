@@ -282,7 +282,15 @@ void Interface::HeroesIcons::ActionListPressRight( HEROES & item )
 void Interface::HeroesIcons::ActionListLongPress( HEROES & item )
 {
     if ( item ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        // The emulated guest may observe a host-side click after the virtual
+        // long-press timeout. Select the hero instead of reordering portraits.
+        Interface::AdventureMap & I = Interface::AdventureMap::Get();
+        I.SetFocus( item, false );
+        I.RedrawFocus();
+#else
         rotateHeroPortraits( item );
+#endif
     }
 }
 

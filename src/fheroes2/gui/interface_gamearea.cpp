@@ -1135,11 +1135,24 @@ void Interface::GameArea::QueueEventProcessing()
 
     const fheroes2::Point tileOffset = getInternalPosition( mousePosition );
     const fheroes2::Point tilePos( ( tileOffset.x / fheroes2::tileWidthPx ) * fheroes2::tileWidthPx - _topLeftTileOffset.x + _windowROI.x,
-                                   ( tileOffset.y / fheroes2::tileWidthPx ) * fheroes2::tileWidthPx - _topLeftTileOffset.y + _windowROI.x );
+                                   ( tileOffset.y / fheroes2::tileWidthPx ) * fheroes2::tileWidthPx - _topLeftTileOffset.y + _windowROI.y );
 
     const fheroes2::Rect tileROI( tilePos.x, tilePos.y, fheroes2::tileWidthPx, fheroes2::tileWidthPx );
 
-    if ( le.MouseClickLeft( tileROI ) ) {
+    // Mouse motion and button transitions can be consumed together by the RV32 event backend. Update the cursor action before dispatching the click.
+    if ( updateCursor || index != _prevIndexPos ) {
+        _interface.updateCursor( index );
+
+        _prevIndexPos = index;
+        updateCursor = false;
+    }
+
+    bool isTileClick = le.MouseClickLeft( tileROI );
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // A release event can reach the emulated guest after its virtual long-press timeout even for a normal host-side click.
+    isTileClick = isTileClick || le.isMouseLeftButtonReleasedInArea( tileROI );
+#endif
+    if ( isTileClick ) {
         _interface.mouseCursorAreaClickLeft( index );
     }
     else if ( le.isMouseRightButtonPressedInArea( tileROI ) ) {

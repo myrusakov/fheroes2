@@ -761,6 +761,10 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
 
     LocalEvent & events = LocalEvent::Get();
     bool mouseInputStarted = false;
+    fheroes2::Point heroAnimationOffset;
+    int heroAnimationFrameCount = 0;
+    int heroAnimationSpriteId = 0;
+
     while ( events.HandleEvents( true, true ) ) {
         if ( events.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) ) {
             return fheroes2::GameMode::MAIN_MENU;
@@ -770,55 +774,125 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
 
         _statusPanel.TimerEventProcessing();
 
-        if ( events.isKeyPressed( fheroes2::Key::KEY_LEFT ) ) {
-            _gameArea.SetScroll( SCROLL_LEFT );
-        }
-        else if ( events.isKeyPressed( fheroes2::Key::KEY_RIGHT ) ) {
-            _gameArea.SetScroll( SCROLL_RIGHT );
-        }
-        else if ( events.isKeyPressed( fheroes2::Key::KEY_UP ) ) {
-            _gameArea.SetScroll( SCROLL_TOP );
-        }
-        else if ( events.isKeyPressed( fheroes2::Key::KEY_DOWN ) ) {
-            _gameArea.SetScroll( SCROLL_BOTTOM );
+        Heroes * focusedHero = GetFocusHeroes();
+        const bool isHeroMoving = focusedHero != nullptr && focusedHero->isMoveEnabled();
+
+        if ( !isHeroMoving ) {
+            if ( events.isKeyPressed( fheroes2::Key::KEY_LEFT ) ) {
+                _gameArea.SetScroll( SCROLL_LEFT );
+            }
+            else if ( events.isKeyPressed( fheroes2::Key::KEY_RIGHT ) ) {
+                _gameArea.SetScroll( SCROLL_RIGHT );
+            }
+            else if ( events.isKeyPressed( fheroes2::Key::KEY_UP ) ) {
+                _gameArea.SetScroll( SCROLL_TOP );
+            }
+            else if ( events.isKeyPressed( fheroes2::Key::KEY_DOWN ) ) {
+                _gameArea.SetScroll( SCROLL_BOTTOM );
+            }
+
+            if ( mouseInputStarted && Game::validateAnimationDelay( Game::DelayType::SCROLL_DELAY ) ) {
+                const fheroes2::Point & cursorPosition = events.getMouseCursorPos();
+                int scrollDirection = SCROLL_NONE;
+                if ( isScrollLeft( cursorPosition ) ) {
+                    scrollDirection |= SCROLL_LEFT;
+                }
+                else if ( isScrollRight( cursorPosition ) ) {
+                    scrollDirection |= SCROLL_RIGHT;
+                }
+                if ( isScrollTop( cursorPosition ) ) {
+                    scrollDirection |= SCROLL_TOP;
+                }
+                else if ( isScrollBottom( cursorPosition ) ) {
+                    scrollDirection |= SCROLL_BOTTOM;
+                }
+                if ( scrollDirection != SCROLL_NONE ) {
+                    _gameArea.SetScroll( scrollDirection );
+                }
+            }
+
+            if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
+                _statusPanel.QueueEventProcessing();
+            }
+            else if ( events.isMouseCursorPosInArea( _iconsPanel.GetRect() ) ) {
+                _iconsPanel.queueEventProcessing();
+            }
+            else if ( events.isMouseCursorPosInArea( _radar.GetRect() ) ) {
+                _radar.QueueEventProcessing();
+            }
+            else if ( events.isMouseCursorPosInArea( _gameArea.GetROI() ) ) {
+                _gameArea.QueueEventProcessing();
+            }
+
+            if ( _gameArea.NeedScroll() ) {
+                _gameArea.Scroll();
+                setRedraw( REDRAW_GAMEAREA | REDRAW_RADAR_CURSOR );
+            }
         }
 
-        if ( mouseInputStarted && Game::validateAnimationDelay( Game::DelayType::SCROLL_DELAY ) ) {
-            const fheroes2::Point & cursorPosition = events.getMouseCursorPos();
-            int scrollDirection = SCROLL_NONE;
-            if ( isScrollLeft( cursorPosition ) ) {
-                scrollDirection |= SCROLL_LEFT;
-            }
-            else if ( isScrollRight( cursorPosition ) ) {
-                scrollDirection |= SCROLL_RIGHT;
-            }
-            if ( isScrollTop( cursorPosition ) ) {
-                scrollDirection |= SCROLL_TOP;
-            }
-            else if ( isScrollBottom( cursorPosition ) ) {
-                scrollDirection |= SCROLL_BOTTOM;
-            }
-            if ( scrollDirection != SCROLL_NONE ) {
-                _gameArea.SetScroll( scrollDirection );
-            }
-        }
+        if ( Game::validateAnimationDelay( Game::DelayType::CURRENT_HERO_DELAY ) ) {
+            focusedHero = GetFocusHeroes();
+            if ( focusedHero != nullptr ) {
+                bool resetHeroSprite = false;
+                if ( heroAnimationFrameCount > 0 ) {
+                    const int32_t heroMovementSkipValue = Game::HumanHeroAnimSpeedMultiplier();
 
-        if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
-            _statusPanel.QueueEventProcessing();
-        }
-        else if ( events.isMouseCursorPosInArea( _iconsPanel.GetRect() ) ) {
-            _iconsPanel.queueEventProcessing();
-        }
-        else if ( events.isMouseCursorPosInArea( _radar.GetRect() ) ) {
-            _radar.QueueEventProcessing();
-        }
-        else if ( events.isMouseCursorPosInArea( _gameArea.GetROI() ) ) {
-            _gameArea.QueueEventProcessing();
-        }
+                    _gameArea.ShiftCenter( { heroAnimationOffset.x * heroMovementSkipValue, heroAnimationOffset.y * heroMovementSkipValue } );
+                    _gameArea.SetRedraw();
 
-        if ( _gameArea.NeedScroll() ) {
-            _gameArea.Scroll();
-            setRedraw( REDRAW_GAMEAREA | REDRAW_RADAR_CURSOR );
+                    heroAnimationFrameCount -= heroMovementSkipValue;
+                    if ( ( heroAnimationFrameCount & 0x3 ) == 0 ) {
+                        focusedHero->SetSpriteIndex( heroAnimationSpriteId );
+
+                        if ( heroAnimationFrameCount == 0 ) {
+                            resetHeroSprite = true;
+                        }
+                        else {
+                            ++heroAnimationSpriteId;
+                        }
+                    }
+
+                    const int offsetStep = ( 4 - ( heroAnimationFrameCount & 0x3 ) ) & 0x3;
+                    focusedHero->SetOffset( { heroAnimationOffset.x * offsetStep, heroAnimationOffset.y * offsetStep } );
+                }
+
+                if ( heroAnimationFrameCount == 0 && focusedHero->isMoveEnabled() ) {
+                    if ( resetHeroSprite ) {
+                        focusedHero->SetSpriteIndex( heroAnimationSpriteId - 1 );
+                    }
+
+                    if ( focusedHero->Move( conf.HeroesMoveSpeed() == 10 ) ) {
+                        RedrawLocker redrawLocker( *this );
+                        _gameArea.SetCenter( focusedHero->GetCenter() );
+                    }
+                    else if ( const fheroes2::Point movement = focusedHero->MovementDirection(); movement != fheroes2::Point() ) {
+                        RedrawLocker redrawLocker( *this );
+
+                        const int32_t heroMovementSkipValue = Game::HumanHeroAnimSpeedMultiplier();
+                        heroAnimationOffset = movement;
+                        _gameArea.ShiftCenter( movement );
+                        heroAnimationFrameCount = 32 - heroMovementSkipValue;
+                        heroAnimationSpriteId = focusedHero->GetSpriteIndex();
+
+                        if ( heroMovementSkipValue < 4 ) {
+                            focusedHero->SetSpriteIndex( heroAnimationSpriteId - 1 );
+                            focusedHero->SetOffset( { heroAnimationOffset.x * heroMovementSkipValue, heroAnimationOffset.y * heroMovementSkipValue } );
+                        }
+                        else {
+                            ++heroAnimationSpriteId;
+                        }
+                    }
+
+                    _gameArea.SetRedraw();
+                    _iconsPanel.setRedraw();
+                    setRedraw( REDRAW_STATUS );
+
+                    if ( !focusedHero->isMoveEnabled() ) {
+                        focusedHero->SetMove( false );
+                        _gameArea.SetUpdateCursor();
+                    }
+                }
+            }
         }
 
         if ( needRedraw() ) {

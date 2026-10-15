@@ -16,9 +16,16 @@
 #include "filesystem.h"
 #include "game.h"
 #include "game_delays.h"
+#include "game_interface.h"
+#include "heroes.h"
 #include "image_palette.h"
+#include "kingdom.h"
 #include "localevent.h"
+#include "maps.h"
 #include "maps_fileinfo.h"
+#include "maps_tiles.h"
+#include "mp2.h"
+#include "route.h"
 #include "screen.h"
 #include "settings.h"
 #include "world.h"
@@ -91,6 +98,67 @@ namespace
         writeUnsignedToConsole( static_cast<uint32_t>( settings.GetPlayers().size() ) );
         writeToConsole( "\n" );
         Game::StartGame();
+
+        const VecHeroes & heroes = world.GetKingdom( settings.CurrentColor() ).GetHeroes();
+        if ( heroes.empty() || heroes.front() == nullptr ) {
+            return fail( "hero movement setup" );
+        }
+
+        Heroes & hero = *heroes.front();
+        const int32_t sourceIndex = hero.GetIndex();
+        int32_t destinationIndex = -1;
+
+        for ( const int32_t tileIndex : Maps::getAroundIndexes( sourceIndex ) ) {
+            if ( world.getTile( tileIndex ).getMainObjectType() != MP2::OBJ_NONE ) {
+                continue;
+            }
+
+            hero.calculatePath( tileIndex );
+            if ( hero.GetPath().GetDestinationIndex() == tileIndex && hero.GetPath().isValidForMovement() ) {
+                destinationIndex = tileIndex;
+                break;
+            }
+        }
+
+        if ( destinationIndex < 0 ) {
+            return fail( "hero movement path" );
+        }
+
+        hero.GetPath().Reset();
+        Interface::AdventureMap & interface = Interface::AdventureMap::Get();
+        interface.SetFocus( &hero, false );
+        interface.updateCursor( destinationIndex );
+        interface.mouseCursorAreaClickLeft( destinationIndex );
+
+        if ( hero.GetPath().GetDestinationIndex() != destinationIndex || !hero.GetPath().isValidForMovement() || !hero.GetPath().isShow()
+             || hero.Modes( Heroes::ENABLEMOVE ) ) {
+            return fail( "hero path selection" );
+        }
+
+        interface.updateCursor( destinationIndex );
+        interface.mouseCursorAreaClickLeft( destinationIndex );
+        if ( !hero.Modes( Heroes::ENABLEMOVE ) ) {
+            return fail( "hero movement start" );
+        }
+
+        const uint32_t movementPointsBefore = hero.GetMovePoints();
+        hero.Move( true );
+        hero.SetMove( false );
+
+        if ( hero.GetIndex() != destinationIndex || world.getTile( sourceIndex ).getHero() != nullptr || world.getTile( destinationIndex ).getHero() != &hero
+             || hero.GetMovePoints() >= movementPointsBefore ) {
+            return fail( "hero movement result" );
+        }
+
+        writeToConsole( "fheroes2 hero movement OK from=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( sourceIndex ) );
+        writeToConsole( " to=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( destinationIndex ) );
+        writeToConsole( " movement_points=" );
+        writeUnsignedToConsole( movementPointsBefore );
+        writeToConsole( "->" );
+        writeUnsignedToConsole( hero.GetMovePoints() );
+        writeToConsole( "\n" );
 
         return 0;
     }

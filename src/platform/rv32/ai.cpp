@@ -29,6 +29,8 @@ void AI::Planner::revealFog( const Maps::Tile &, const Kingdom & ) {}
 
 void AI::Planner::HeroesBeginMovement( Heroes & ) {}
 
+void AI::Planner::HeroesActionNewPosition( Heroes & ) {}
+
 Skill::Secondary AI::Planner::pickSecondarySkill( const Heroes &, const Skill::Secondary & left, const Skill::Secondary & right )
 {
     return left.isValid() ? left : right;

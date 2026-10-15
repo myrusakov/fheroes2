@@ -95,13 +95,7 @@ void Interface::AdventureMap::ShowPathOrStartMoveHero( Heroes * hero, const int3
     }
     // Start the hero's movement
     else if ( path.isValidForMovement() && hero->MayStillMove( false, true ) ) {
-#if defined( FHEROES2_PLATFORM_RV32 )
-        // Movement animation and map-object actions are introduced with the
-        // next RV32 gameplay slice. Keep the selected path visible for now.
-        return;
-#else
         _startHeroMove( *hero );
-#endif
     }
 }
 

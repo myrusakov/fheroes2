@@ -14,10 +14,12 @@
 #include "game_interface.h"
 #include "heroes.h"
 #include "heroes_base.h"
+#include "mp2.h"
 #include "mus.h"
 #include "skill.h"
 #include "spell_book.h"
 #include "ui_dialog.h"
+#include "world.h"
 
 int AudioManager::PlaySound( const int )
 {
@@ -25,6 +27,8 @@ int AudioManager::PlaySound( const int )
 }
 
 void AudioManager::PlayMusicAsync( const int, const Music::PlaybackMode ) {}
+
+void AudioManager::PlaySoundAsync( const int ) {}
 
 int MUS::FromGround( const int )
 {
@@ -47,7 +51,22 @@ int fheroes2::showStandardTextMessage( std::string, std::string, const int butto
     return ( buttons & Dialog::OK ) != 0 ? Dialog::OK : Dialog::ZERO;
 }
 
-void Heroes::ScoutRadar() const {}
+void Heroes::ScoutRadar() const
+{
+    Interface::AdventureMap::Get().setRedraw( Interface::REDRAW_RADAR );
+}
+
+void Heroes::Action( const int tileIndex )
+{
+    const MP2::MapObjectType objectType = world.getTile( tileIndex ).getMainObjectType( tileIndex != GetIndex() );
+    const bool isActionObject = isShipMaster() ? MP2::isWaterActionObject( objectType ) : MP2::isInGameActionObject( objectType );
+
+    if ( isActionObject || objectType == MP2::OBJ_EVENT ) {
+        SetMove( false );
+        ShowPath( false );
+        SetModes( ACTION );
+    }
+}
 
 void SpellBook::resetState()
 {

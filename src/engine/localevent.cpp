@@ -478,8 +478,12 @@ namespace EventProcessing
         {
             updateDisplay = false;
 
-            const uint32_t mouseSequence = readMmio32( mouseSequenceRegister );
-            if ( !_mouseInitialized || mouseSequence != _previousMouseSequence ) {
+            while ( true ) {
+                const uint32_t mouseSequence = readMmio32( mouseSequenceRegister );
+                if ( _mouseInitialized && mouseSequence == _previousMouseSequence ) {
+                    break;
+                }
+
                 const fheroes2::Point position{ static_cast<int32_t>( readMmio32( mouseXRegister ) ), static_cast<int32_t>( readMmio32( mouseYRegister ) ) };
                 const uint32_t buttons = readMmio32( mouseButtonsRegister );
 

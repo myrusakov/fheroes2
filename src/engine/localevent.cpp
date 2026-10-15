@@ -298,6 +298,7 @@ namespace EventProcessing
         constexpr uint32_t keyboardPressed = 1U << 16U;
         constexpr uint32_t clearKeyboardOverflow = 1U << 1U;
         constexpr uint32_t clearMouseWheel = 1U << 2U;
+        constexpr uint32_t nextMouseEvent = 1U << 3U;
 
         constexpr uint32_t mouseButtonLeft = 1U;
         constexpr uint32_t mouseButtonRight = 1U << 1U;
@@ -493,10 +494,12 @@ namespace EventProcessing
                 processExtraMouseButton( eventHandler, buttons, mouseButtonForward, fheroes2::Key::KEY_MOUSE_BUTTON_FORWARD );
 
                 const int32_t wheel = static_cast<int32_t>( readMmio32( mouseWheelRegister ) );
+                uint32_t inputControl = nextMouseEvent;
                 if ( wheel != 0 ) {
                     eventHandler.onMouseWheelEvent( { 0, wheel } );
-                    writeMmio32( inputControlRegister, clearMouseWheel );
+                    inputControl |= clearMouseWheel;
                 }
+                writeMmio32( inputControlRegister, inputControl );
 
                 _previousMousePosition = position;
                 _previousMouseButtons = buttons;

@@ -8,21 +8,11 @@
  *   (at your option) any later version.                                   *
  ***************************************************************************/
 
-#include "dialog_selectscenario.h"
-#include "game.h"
-#include "maps_fileinfo.h"
-#include "settings.h"
+#include "ai_personality.h"
 
-fheroes2::GameMode Game::SelectScenario( const uint8_t humanPlayerCount )
+AI::Personality AI::getRandomPersonality()
 {
-    MapsFileInfoList maps = Maps::getAllMapFileInfos( humanPlayerCount );
-    const Maps::FileInfo * const selectedMap = Dialog::SelectScenario( maps, false );
-    if ( selectedMap == nullptr ) {
-        return fheroes2::GameMode::NEW_GAME;
-    }
-
-    // Player initialization belongs to the scenario setup milestone. For now
-    // retain the selected original map without pulling the world/AI runtime in.
-    Settings::Get().getCurrentMapInfo() = *selectedMap;
-    return fheroes2::GameMode::START_GAME;
+    // Scenario setup only needs a valid initial personality. The gameplay
+    // random generator is introduced together with world initialization.
+    return Personality::WARRIOR;
 }

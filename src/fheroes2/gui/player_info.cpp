@@ -280,6 +280,7 @@ bool Interface::PlayersInfo::QueueEventProcessing()
     Settings & conf = Settings::Get();
     const LocalEvent & le = LocalEvent::Get();
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     if ( le.isMouseRightButtonPressed() ) {
         const Player * player = GetFromOpponentClick( le.getMouseCursorPos() );
         if ( player != nullptr ) {
@@ -311,6 +312,7 @@ bool Interface::PlayersInfo::QueueEventProcessing()
 
         return false;
     }
+#endif
 
     if ( le.isMouseWheelUp() ) {
         Player * player = GetFromClassClick( le.getMouseCursorPos() );
@@ -382,6 +384,7 @@ bool Interface::PlayersInfo::QueueEventProcessing()
         return true;
     }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     clickedPlayer = GetFromOpponentNameClick( le.getMouseCursorPos() );
     if ( clickedPlayer != nullptr ) {
         std::string str = _( "%{color} player" );
@@ -394,6 +397,7 @@ bool Interface::PlayersInfo::QueueEventProcessing()
 
         return true;
     }
+#endif
 
     clickedPlayer = GetFromClassClick( le.getMouseCursorPos() );
     if ( clickedPlayer != nullptr && conf.getCurrentMapInfo().AllowChangeRace( clickedPlayer->GetColor() ) ) {

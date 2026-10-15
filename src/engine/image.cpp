@@ -418,6 +418,29 @@ namespace
 
     uint8_t GetPALColorId( const uint8_t red, const uint8_t green, const uint8_t blue )
     {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const fheroes2::RGB * gamePalette = fheroes2::getRGBGamePalette();
+        int32_t minimumDistance = 0x7FFFFFFF;
+        uint8_t bestColor = 10;
+
+        // The desktop build uses a precomputed zlib-compressed 64x64x64
+        // lookup table. Bare metal only requests a handful of colors while
+        // creating UI sprites, so a direct palette search saves 256 KiB of
+        // RAM and avoids carrying a decompressor in the guest.
+        for ( uint16_t color = 10; color < 246; ++color ) {
+            const fheroes2::RGB & paletteColor = gamePalette[color];
+            const int32_t redOffset = static_cast<int32_t>( paletteColor.r ) - red;
+            const int32_t greenOffset = static_cast<int32_t>( paletteColor.g ) - green;
+            const int32_t blueOffset = static_cast<int32_t>( paletteColor.b ) - blue;
+            const int32_t distance = redOffset * redOffset + greenOffset * greenOffset + blueOffset * blueOffset;
+            if ( distance < minimumDistance ) {
+                minimumDistance = distance;
+                bestColor = static_cast<uint8_t>( color );
+            }
+        }
+
+        return bestColor;
+#else
         constexpr uint32_t size = 64 * 64 * 64;
         static uint8_t rgbToId[size];
         static bool isInitialized = false;
@@ -434,6 +457,7 @@ namespace
         }
 
         return rgbToId[red + ( green << 6U ) + ( blue << 12U )];
+#endif
     }
 
     void ApplyRawPalette( const fheroes2::Image & in, int32_t inX, int32_t inY, fheroes2::Image & out, int32_t outX, int32_t outY, int32_t width, int32_t height,

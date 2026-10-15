@@ -30,16 +30,20 @@
 #include <utility>
 #include <vector>
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "audio.h"
 #include "audio_manager.h"
+#endif
 #include "cursor.h"
 #include "dialog.h"
 #include "dialog_selectscenario.h"
 #include "difficulty.h"
 #include "game.h" // IWYU pragma: associated
 #include "game_assets.h"
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "game_exit.h"
 #include "game_hotkeys.h"
+#endif
 #include "game_mainmenu_ui.h"
 #include "game_mode.h"
 #include "icn.h"
@@ -49,7 +53,9 @@
 #include "maps_fileinfo.h"
 #include "math_base.h"
 #include "math_tools.h"
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "mus.h"
+#endif
 #include "player_info.h"
 #include "players.h"
 #include "screen.h"
@@ -61,10 +67,13 @@
 #include "ui_text.h"
 #include "ui_tool.h"
 #include "ui_window.h"
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "world.h"
+#endif
 
 namespace
 {
+#if !defined( FHEROES2_PLATFORM_RV32 )
     void outputNewGameInTextSupportMode()
     {
         START_TEXT_SUPPORT_MODE
@@ -81,6 +90,7 @@ namespace
         COUT( "Currently selected map:\n" )
         COUT( mapInfo.getSummary() )
     }
+#endif
 
     void updatePlayers( Players & players, const int humanPlayerCount )
     {
@@ -251,7 +261,9 @@ namespace
 
         Players & players = conf.GetPlayers();
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         showCurrentlySelectedMapInfoInTextSupportMode( mapInfo );
+#endif
         conf.setCurrentMapInfo( mapInfo );
         updatePlayers( players, humanPlayerCount );
 
@@ -328,16 +340,25 @@ namespace
 
         levelCursor.redraw();
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        display.render();
+#else
         fheroes2::validateFadeInAndRender();
+#endif
 
         fheroes2::GameMode result = fheroes2::GameMode::QUIT_GAME;
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         outputNewGameInTextSupportMode();
+#endif
 
         LocalEvent & le = LocalEvent::Get();
 
         while ( true ) {
             if ( !le.HandleEvents( true, true ) ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+                return fheroes2::GameMode::MAIN_MENU;
+#else
                 if ( Game::processExitEvent() == fheroes2::GameMode::QUIT_GAME ) {
                     fheroes2::fadeOutDisplay();
 
@@ -345,6 +366,7 @@ namespace
                 }
 
                 continue;
+#endif
             }
 
             // press button
@@ -353,7 +375,11 @@ namespace
             buttonCancel.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonCancel.area() ) );
 
             // click select
+#if defined( FHEROES2_PLATFORM_RV32 )
+            if ( le.isKeyPressed( fheroes2::Key::KEY_S ) || le.MouseClickLeft( buttonSelectMaps.area() ) ) {
+#else
             if ( HotKeyPressEvent( Game::HotKeyEvent::MAIN_MENU_SELECT_MAP ) || le.MouseClickLeft( buttonSelectMaps.area() ) ) {
+#endif
                 const Maps::FileInfo * fi = Dialog::SelectScenario( lists, false );
                 if ( lists.empty() ) {
                     // This can happen if all maps have been deleted.
@@ -365,7 +391,9 @@ namespace
                 le.reset();
 
                 if ( fi && fi->filename != conf.getCurrentMapInfo().filename ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
                     showCurrentlySelectedMapInfoInTextSupportMode( *fi );
+#endif
 
                     // The map is changed. Update the map data and do default initialization of players.
                     conf.setCurrentMapInfo( *fi );
@@ -390,14 +418,24 @@ namespace
                 }
                 display.render();
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 outputNewGameInTextSupportMode();
+#endif
             }
+#if defined( FHEROES2_PLATFORM_RV32 )
+            else if ( le.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) || le.MouseClickLeft( buttonCancel.area() ) ) {
+#else
             else if ( Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_CANCEL ) || le.MouseClickLeft( buttonCancel.area() ) ) {
+#endif
                 result = fheroes2::GameMode::MAIN_MENU;
                 break;
             }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+            if ( le.isKeyPressed( fheroes2::Key::KEY_ENTER ) || le.MouseClickLeft( buttonOk.area() ) ) {
+#else
             if ( Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_OKAY ) || le.MouseClickLeft( buttonOk.area() ) ) {
+#endif
                 DEBUG_LOG( DBG_GAME, DBG_INFO, "select maps: " << conf.getCurrentMapInfo().filename << ", difficulty: " << Difficulty::String( Game::getDifficulty() ) )
                 result = fheroes2::GameMode::START_GAME;
 
@@ -439,6 +477,7 @@ namespace
                 display.render( roi );
             }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
             if ( le.isMouseRightButtonPressedInArea( roi ) ) {
                 if ( le.isMouseRightButtonPressedInArea( buttonSelectMaps.area() ) ) {
                     fheroes2::showStandardTextMessage( _( "Scenario" ), _( "Click here to select which scenario to play." ), Dialog::ZERO );
@@ -465,6 +504,7 @@ namespace
                     playersInfo.QueueEventProcessing();
                 }
             }
+#endif
         }
 
         // Save the changes players parameters before closing this dialog.
@@ -473,6 +513,7 @@ namespace
         return result;
     }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     fheroes2::GameMode LoadNewMap()
     {
         Settings & conf = Settings::Get();
@@ -500,19 +541,33 @@ namespace
         fheroes2::showStandardTextMessage( _( "Warning" ), _( "The map is corrupted or doesn't exist." ), Dialog::OK );
         return fheroes2::GameMode::MAIN_MENU;
     }
+#endif
 }
 
 fheroes2::GameMode Game::SelectScenario( const uint8_t humanPlayerCount )
 {
     assert( humanPlayerCount >= 1 && humanPlayerCount <= 6 );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     AudioManager::PlayMusicAsync( MUS::MAINMENU, Music::PlaybackMode::RESUME_AND_PLAY_INFINITE );
+#endif
 
     MapsFileInfoList maps = Maps::getAllMapFileInfos( humanPlayerCount );
     if ( maps.empty() ) {
+#if !defined( FHEROES2_PLATFORM_RV32 )
         fheroes2::showStandardTextMessage( _( "Warning" ), _( "No maps available!" ), Dialog::OK );
+#endif
         return fheroes2::GameMode::MAIN_MENU;
     }
+
+#if defined( FHEROES2_PLATFORM_RV32 )
+    const Maps::FileInfo * selectedMap = Dialog::SelectScenario( maps, false );
+    if ( selectedMap == nullptr ) {
+        return fheroes2::GameMode::NEW_GAME;
+    }
+
+    Settings::Get().setCurrentMapInfo( *selectedMap );
+#endif
 
     // We must release UI resources for this window before loading a new map. That's why all UI logic is in a separate function.
     const fheroes2::GameMode result = ChooseNewMap( maps, humanPlayerCount );
@@ -520,7 +575,13 @@ fheroes2::GameMode Game::SelectScenario( const uint8_t humanPlayerCount )
         return result;
     }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // World loading is the next RV32 milestone. The original scenario setup
+    // has already stored the chosen map, difficulty and player parameters.
+    return fheroes2::GameMode::START_GAME;
+#else
     return LoadNewMap();
+#endif
 }
 
 int32_t Game::GetStep4Player( const int32_t currentId, const int32_t width, const int32_t totalCount )

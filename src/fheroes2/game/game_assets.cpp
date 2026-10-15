@@ -761,8 +761,14 @@ namespace
     bool generateRv32Image( const int id )
     {
         switch ( id ) {
+        case ICN::BUTTON_MAP_SELECT_GOOD:
+            copyOriginalButton( id, ICN::NGEXTRA, 64, 65 );
+            return true;
         case ICN::BUTTON_SMALL_OKAY_GOOD:
             copyOriginalButton( id, ICN::SPANBTN, 0, 1 );
+            return true;
+        case ICN::BUTTON_SMALL_CANCEL_GOOD:
+            copyOriginalButton( id, ICN::CPANEL, 8, 9 );
             return true;
         case ICN::BUTTON_MAPSIZE_SMALL:
             copyOriginalButton( id, ICN::REQUESTS, 9, 10 );
@@ -800,6 +806,30 @@ namespace
                     Resize( source, 0, 0, source.width(), source.height(), _icnVsSprite[id][i], 1, 1, 15, 15 );
                 }
             }
+            return true;
+        }
+        case ICN::DIFFICULTY_ICON_EASY:
+        case ICN::DIFFICULTY_ICON_NORMAL:
+        case ICN::DIFFICULTY_ICON_HARD:
+        case ICN::DIFFICULTY_ICON_EXPERT:
+        case ICN::DIFFICULTY_ICON_IMPOSSIBLE: {
+            const fheroes2::Sprite & background = Assets::getImage( ICN::NGHSBKG, 0 );
+            constexpr int32_t iconOffsets[] = { 24, 101, 177, 254, 331 };
+            const int32_t iconIndex = id - ICN::DIFFICULTY_ICON_EASY;
+
+            _icnVsSprite[id].resize( 1 );
+            _icnVsSprite[id][0] = Crop( background, iconOffsets[iconIndex], 94, 65, 65 );
+            _icnVsSprite[id][0].setPosition( 0, 0 );
+            return true;
+        }
+        case ICN::METALLIC_BORDERED_TEXTBOX_GOOD: {
+            const fheroes2::Sprite & background = Assets::getImage( ICN::NGHSBKG, 0 );
+            _icnVsSprite[id].resize( 1 );
+            _icnVsSprite[id][0] = Crop( background, 24, 40, 371, 30 );
+            _icnVsSprite[id][0].setPosition( 0, 0 );
+
+            const fheroes2::Image & redPart = fheroes2::Flip( Crop( background, 80, 45, 81, 19 ), true, false );
+            Copy( redPart, 0, 0, _icnVsSprite[id][0], 284, 5, 81, 19 );
             return true;
         }
         default:

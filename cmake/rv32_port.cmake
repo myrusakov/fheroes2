@@ -8,11 +8,12 @@ set( FHEROES2_RV32_GAME_ROOT "${FHEROES2_RV32_SOURCE_ROOT}/fheroes2" )
 
 set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/main.cpp"
+    "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/ai.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/dir.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/icn_decoder.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/logging.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/screen.cpp"
-    "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/scenario.cpp"
+    "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/game.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/system.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/timing.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/translations.cpp"
@@ -34,7 +35,9 @@ set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_GAME_ROOT}/game/game_mainmenu.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_mainmenu_ui.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_newgame.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/game_scenarioinfo.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/gui/cursor.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/gui/player_info.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/gui/ui_base.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/gui/ui_button.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/gui/ui_scrollbar.cpp"

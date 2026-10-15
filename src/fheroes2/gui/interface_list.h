@@ -553,7 +553,14 @@ namespace Interface
                         return true;
                     }
 
-                    if ( !_lockClick && le.MouseClickLeft( rtAreaItems ) ) {
+                    bool isItemClick = le.MouseClickLeft( rtAreaItems );
+#if defined( FHEROES2_PLATFORM_RV32 )
+                    // On a slow emulated guest the button release may be processed after the guest-side
+                    // long-press timeout. The release is still a valid list selection as long as it is
+                    // over the list and the pointer was not used to drag it.
+                    isItemClick = isItemClick || le.isMouseLeftButtonReleasedInArea( rtAreaItems );
+#endif
+                    if ( !_lockClick && isItemClick ) {
                         // This is a legitimate click and not a mouse-up on a finished drag.
                         if ( id == _currentId ) {
                             ActionListDoubleClick( item, mousePos, rtAreaItems.x, rtAreaItems.y + offsetY );

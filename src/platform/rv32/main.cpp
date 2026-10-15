@@ -16,11 +16,7 @@
 #include "filesystem.h"
 #include "game.h"
 #include "game_delays.h"
-#include "game_interface.h"
-#include "heroes.h"
 #include "image_palette.h"
-#include "interface_gamearea.h"
-#include "kingdom.h"
 #include "localevent.h"
 #include "maps_fileinfo.h"
 #include "screen.h"
@@ -63,37 +59,6 @@ namespace
         return 1;
     }
 
-    void showLoadedWorld( const bool waitForExit )
-    {
-        Settings & settings = Settings::Get();
-        const PlayerColor humanColor = static_cast<PlayerColor>( Players::HumanColors() );
-        settings.SetCurrentColor( humanColor );
-        world.ClearFog( humanColor );
-        Interface::GameArea::updateMapFogDirections();
-
-        Interface::AdventureMap & adventureMap = Interface::AdventureMap::Get();
-        adventureMap.reset();
-        adventureMap.getRadar().Build();
-        adventureMap.getRadar().SetHide( false );
-        adventureMap.GetIconsPanel().showIcons( ICON_ANY );
-        adventureMap.getStatusPanel().Reset();
-        adventureMap.ResetFocus( GameFocus::FIRSTHERO, false );
-        adventureMap.redraw( Interface::REDRAW_ALL );
-        fheroes2::Display::instance().render();
-        writeToConsole( "Adventure map frame ready; press Escape to stop\n" );
-
-        if ( !waitForExit ) {
-            return;
-        }
-
-        LocalEvent & events = LocalEvent::Get();
-        while ( events.HandleEvents() ) {
-            if ( events.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) ) {
-                break;
-            }
-        }
-    }
-
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
     int runWorldLoadTest()
     {
@@ -125,7 +90,7 @@ namespace
         writeToConsole( " players=" );
         writeUnsignedToConsole( static_cast<uint32_t>( settings.GetPlayers().size() ) );
         writeToConsole( "\n" );
-        showLoadedWorld( false );
+        Game::StartGame();
 
         return 0;
     }
@@ -190,7 +155,7 @@ int main()
 
     if ( result == fheroes2::GameMode::START_GAME ) {
         writeToConsole( "Selected MP2 world loaded\n" );
-        showLoadedWorld( true );
+        Game::StartGame();
     }
     else {
         writeToConsole( "Menu flow closed\n" );

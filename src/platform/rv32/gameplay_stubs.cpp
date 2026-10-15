@@ -59,10 +59,8 @@ void Dialog::QuickInfoAtPosition( const Castle &, const fheroes2::Point & ) {}
 
 void Dialog::QuickInfoAtPosition( const HeroBase &, const fheroes2::Point & ) {}
 
-void Interface::AdventureMap::mouseCursorAreaClickLeft( const int32_t ) {}
+void Dialog::QuickInfo( const Maps::Tile & ) {}
 
-void Interface::AdventureMap::mouseCursorAreaPressRight( const int32_t ) const {}
+void Dialog::QuickInfo( const Castle & ) {}
 
-void Interface::AdventureMap::mouseCursorAreaLongPressLeft( const int32_t ) {}
-
-void Interface::AdventureMap::updateCursor( const int32_t ) {}
+void Dialog::QuickInfo( const HeroBase &, const std::optional<bool> ) {}

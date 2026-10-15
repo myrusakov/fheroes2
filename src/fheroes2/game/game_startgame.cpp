@@ -237,6 +237,9 @@ fheroes2::GameMode Game::StartBattleOnly()
 
 fheroes2::GameMode Game::StartGame()
 {
+#if defined( FHEROES2_PLATFORM_RV32 )
+    return Interface::AdventureMap::Get().StartGame();
+#else
     const Settings & conf = Settings::Get();
 
     // setup cursor
@@ -246,6 +249,7 @@ fheroes2::GameMode Game::StartGame()
         GameOver::Result::Get().Reset();
 
     return Interface::AdventureMap::Get().StartGame();
+#endif
 }
 
 void Game::DialogPlayers( const PlayerColor color, std::string title, std::string message )
@@ -285,6 +289,7 @@ void Game::DialogPlayers( const PlayerColor color, std::string title, std::strin
     fheroes2::showStandardTextMessage( std::move( title ), std::move( message ), Dialog::OK, { &imageUI } );
 }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
 void Game::OpenCastleDialog( Castle & castle, bool updateFocus /* = true */, const bool renderBackgroundDialog /* = true */ )
 {
     // setup cursor
@@ -473,6 +478,7 @@ void Game::OpenHeroesDialog( Heroes & hero, bool updateFocus, const bool renderB
         }
     }
 }
+#endif
 
 int Interface::AdventureMap::GetCursorFocusCastle( const Castle & castle, const Maps::Tile & tile )
 {
@@ -732,6 +738,97 @@ int Interface::AdventureMap::GetCursorTileIndex( int32_t dstIndex )
 fheroes2::GameMode Interface::AdventureMap::StartGame()
 {
     Settings & conf = Settings::Get();
+
+#if defined( FHEROES2_PLATFORM_RV32 )
+    conf.SetCurrentColor( static_cast<PlayerColor>( Players::HumanColors() ) );
+
+    reset();
+    _radar.Build();
+    _radar.SetHide( false );
+    _iconsPanel.showIcons( ICON_ANY );
+    _statusPanel.Reset();
+
+    world.ClearFog( conf.CurrentColor() );
+    Interface::GameArea::updateMapFogDirections();
+    ResetFocus( GameFocus::FIRSTHERO, false );
+    _gameArea.SetUpdateCursor();
+    redraw( REDRAW_ALL );
+    fheroes2::Display::instance().render();
+
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    return fheroes2::GameMode::CANCEL;
+#endif
+
+    LocalEvent & events = LocalEvent::Get();
+    bool mouseInputStarted = false;
+    while ( events.HandleEvents( true, true ) ) {
+        if ( events.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) ) {
+            return fheroes2::GameMode::MAIN_MENU;
+        }
+
+        mouseInputStarted = mouseInputStarted || events.hasMouseMoved();
+
+        _statusPanel.TimerEventProcessing();
+
+        if ( events.isKeyPressed( fheroes2::Key::KEY_LEFT ) ) {
+            _gameArea.SetScroll( SCROLL_LEFT );
+        }
+        else if ( events.isKeyPressed( fheroes2::Key::KEY_RIGHT ) ) {
+            _gameArea.SetScroll( SCROLL_RIGHT );
+        }
+        else if ( events.isKeyPressed( fheroes2::Key::KEY_UP ) ) {
+            _gameArea.SetScroll( SCROLL_TOP );
+        }
+        else if ( events.isKeyPressed( fheroes2::Key::KEY_DOWN ) ) {
+            _gameArea.SetScroll( SCROLL_BOTTOM );
+        }
+
+        if ( mouseInputStarted && Game::validateAnimationDelay( Game::DelayType::SCROLL_DELAY ) ) {
+            const fheroes2::Point & cursorPosition = events.getMouseCursorPos();
+            int scrollDirection = SCROLL_NONE;
+            if ( isScrollLeft( cursorPosition ) ) {
+                scrollDirection |= SCROLL_LEFT;
+            }
+            else if ( isScrollRight( cursorPosition ) ) {
+                scrollDirection |= SCROLL_RIGHT;
+            }
+            if ( isScrollTop( cursorPosition ) ) {
+                scrollDirection |= SCROLL_TOP;
+            }
+            else if ( isScrollBottom( cursorPosition ) ) {
+                scrollDirection |= SCROLL_BOTTOM;
+            }
+            if ( scrollDirection != SCROLL_NONE ) {
+                _gameArea.SetScroll( scrollDirection );
+            }
+        }
+
+        if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
+            _statusPanel.QueueEventProcessing();
+        }
+        else if ( events.isMouseCursorPosInArea( _iconsPanel.GetRect() ) ) {
+            _iconsPanel.queueEventProcessing();
+        }
+        else if ( events.isMouseCursorPosInArea( _radar.GetRect() ) ) {
+            _radar.QueueEventProcessing();
+        }
+        else if ( events.isMouseCursorPosInArea( _gameArea.GetROI() ) ) {
+            _gameArea.QueueEventProcessing();
+        }
+
+        if ( _gameArea.NeedScroll() ) {
+            _gameArea.Scroll();
+            setRedraw( REDRAW_GAMEAREA | REDRAW_RADAR_CURSOR );
+        }
+
+        if ( needRedraw() ) {
+            redraw( 0 );
+            fheroes2::Display::instance().render();
+        }
+    }
+
+    return fheroes2::GameMode::QUIT_GAME;
+#else
 
     const bool isAutoPlaytest{ conf.IsGameType( Game::TYPE_AUTO_PLAYTEST ) };
     const bool isAutoPlaytestAnimationEnabled{ fheroes2::AutoPlaytest::instance().isAnimationEnabled() };
@@ -1002,6 +1099,7 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
     }
 
     return res;
+#endif
 }
 
 fheroes2::GameMode Interface::AdventureMap::HumanTurn( const bool isLoadedFromSave )

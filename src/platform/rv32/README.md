@@ -15,8 +15,9 @@ navigation, the icon lists, status-panel input and the original eight-button
 panel. The hero button and a double click on a hero open the original hero
 screen, including the loaded army, artifacts and skills. The original kingdom
 overview and adventure, file and system option dialogs are linked as well.
-Hero dismissal and switching from inside the hero screen remain disabled until
-the normal multi-turn loop is available. Movement
+Hero dismissal and switching are handled by the original hero dialog. An
+already focused castle opens the original castle screen and its construction,
+tavern, well and mage-guild modules. Movement
 updates world tile occupancy, movement points and fog through the original
 `Heroes` implementation. Reaching a map object now enters the original
 `Heroes::Action()` dispatcher. Resource, artifact, skill, morale, luck,
@@ -35,6 +36,9 @@ events. It drains queued mouse transitions together so a host-side click cannot
 turn into a long press while the emulated guest renders a frame. Engine delays
 use the emulated machine's monotonic microsecond timer, so button input and the
 original lantern animation share the same virtual time as the future hardware.
+The same timer advances the original adventure-map animation index and redraws
+animated map objects. Neutral monster armies use the engine's separate derived
+image and shadow resources, so guarded tiles display their actual units.
 Millisecond sleeps arm the timer interrupt and execute `WFI`, keeping idle time
 out of the guest instruction count. The RV32 port starts hero movement at speed
 10, which skips the expensive per-pixel walking frames while retaining route
@@ -43,8 +47,8 @@ presented once at its final position instead of redrawing the full viewport
 after every tile. System Options can lower the speed for comparison.
 
 The port currently omits audio output, first-run dialogs and editor paths whose
-platform dependencies are not ported yet. Castle screens, save/load data, turn
-processing and strategic-map AI remain disabled. File Options is present, but
+platform dependencies are not ported yet. Save/load data, turn processing and
+strategic-map AI remain disabled. File Options is present, but
 saving is intentionally reported as unavailable rather than writing an
 incomplete save. System-option changes apply to the current run; they are not
 written to `fheroes2.cfg` while the RV32 FAT32 layer is read-only. Other game
@@ -52,8 +56,9 @@ types remain visible but disabled.
 
 Original ICN resources and the small set of RV32-side derivatives required by
 the connected screens are enabled at this stage. This includes the extra
-adventure movement-button states and a real hit area for the hero dialog's
-vertical Exit button. The complete generated and language-dependent asset
+adventure movement-button states, neutral monster image/shadow separation and
+real hit areas for the hero dialog's vertical Exit and Dismiss buttons. The
+complete generated and language-dependent asset
 pipeline will be enabled as its remaining dependencies are added to the port
 manifest. The temporary RV32 ICN decoder translation unit is the
 platform-independent decoder from `engine/image_tool.cpp`; it is separate

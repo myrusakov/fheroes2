@@ -770,6 +770,20 @@ namespace
         case ICN::BUTTON_SMALL_CANCEL_GOOD:
             copyOriginalButton( id, ICN::CPANEL, 8, 9 );
             return true;
+        case ICN::BUTTON_EXIT_TOWN:
+            copyOriginalButton( id, ICN::TREASURY, 1, 2 );
+            return true;
+        case ICN::BUTTON_GUILDWELL_EXIT:
+            copyOriginalButton( id, ICN::WELLXTRA, 0, 1 );
+            return true;
+        case ICN::BUTTON_VERTICAL_DISMISS:
+            copyOriginalButton( id, ICN::HSBTNS, 0, 1 );
+            return true;
+        case ICN::DISMISS_HERO_DISABLED_BUTTON:
+            _icnVsSprite[id].resize( 1 );
+            _icnVsSprite[id][0] = Assets::getImage( ICN::BUTTON_VERTICAL_DISMISS, 0 );
+            ApplyPalette( _icnVsSprite[id][0], PAL::GetPalette( PAL::PaletteType::DARKENING ) );
+            return true;
         case ICN::UNIFORM_GOOD_OKAY_BUTTON:
             copyOriginalButton( id, ICN::SYSTEM, 1, 2 );
             return true;
@@ -854,6 +868,36 @@ namespace
 
             const fheroes2::Image & redPart = fheroes2::Flip( Crop( background, 80, 45, 81, 19 ), true, false );
             Copy( redPart, 0, 0, _icnVsSprite[id][0], 284, 5, 81, 19 );
+            return true;
+        }
+        case ICN::MINI_MONSTER_IMAGE:
+        case ICN::MINI_MONSTER_SHADOW: {
+            // MINIMON contains the monster and its shadow in the same source
+            // sprites. The map renderer needs two derived variants so it can
+            // split them into separate depth-sorted objects.
+            Assets::getImage( ICN::MINIMON, 0 );
+            _icnVsSprite[ICN::MINI_MONSTER_IMAGE] = _icnVsSprite[ICN::MINIMON];
+            _icnVsSprite[ICN::MINI_MONSTER_SHADOW] = _icnVsSprite[ICN::MINIMON];
+
+            for ( fheroes2::Sprite & image : _icnVsSprite[ICN::MINI_MONSTER_IMAGE] ) {
+                uint8_t * transform = image.transform();
+                const uint8_t * transformEnd = transform + image.width() * image.height();
+                for ( ; transform != transformEnd; ++transform ) {
+                    if ( *transform > 1 ) {
+                        *transform = 1;
+                    }
+                }
+            }
+
+            for ( fheroes2::Sprite & image : _icnVsSprite[ICN::MINI_MONSTER_SHADOW] ) {
+                uint8_t * transform = image.transform();
+                const uint8_t * transformEnd = transform + image.width() * image.height();
+                for ( ; transform != transformEnd; ++transform ) {
+                    if ( *transform == 0 ) {
+                        *transform = 1;
+                    }
+                }
+            }
             return true;
         }
         default:

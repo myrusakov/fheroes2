@@ -483,6 +483,13 @@ Castle::CastleDialogReturnValue Castle::OpenDialog( const bool openConstructionW
         display.render( dialogWithShadowRoi );
     }
 
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    // The headless RV32 integration test validates that the complete original
+    // castle screen can be rendered, but it has no host input source with
+    // which to close the modal event loop.
+    return CastleDialogReturnValue::Close;
+#endif
+
     CastleDialogReturnValue result = CastleDialogReturnValue::DoNothing;
 
     // This variable must be declared out of the loop for performance reasons.

@@ -436,6 +436,12 @@ int Heroes::OpenDialog( const bool readonly, const bool fade, const bool disable
         display.render( dialogWithShadowRoi );
     }
 
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    // Render the complete modal screen in the headless RV32 integration test
+    // without waiting for host input that this test target does not provide.
+    return Dialog::CANCEL;
+#endif
+
     bool needRedraw{ false };
     std::string message;
 

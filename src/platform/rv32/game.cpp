@@ -16,7 +16,9 @@
 #include <vector>
 
 #include "army.h"
+#include "castle.h"
 #include "difficulty.h"
+#include "dialog.h"
 #include "game_auto_playtest.h"
 #include "game_exit.h"
 #include "game_hotkeys.h"
@@ -25,11 +27,13 @@
 #include "game_over.h"
 #include "game_static.h"
 #include "heroes.h"
+#include "kingdom.h"
 #include "maps_fileinfo.h"
 #include "players.h"
 #include "settings.h"
 #include "tools.h"
 #include "ui_language.h"
+#include "world.h"
 
 namespace
 {
@@ -239,20 +243,116 @@ std::vector<fheroes2::LocalizedString> GameOver::GetActualDescription( const uin
     return {};
 }
 
-void Game::OpenCastleDialog( Castle &, const bool, const bool ) {}
-
-void Game::OpenHeroesDialog( Heroes & hero, const bool updateFocus, const bool renderBackgroundDialog, const bool )
+void Game::OpenCastleDialog( Castle & castle, const bool updateFocus, const bool renderBackgroundDialog )
 {
-    // The complete desktop wrapper also supports cycling through heroes and
-    // dismissing them.  Keep those two operations disabled until the normal
-    // multi-turn game loop is available, but use the original hero dialog so
-    // the army, artifacts, skills and their controls are real fheroes2 code.
-    hero.OpenDialog( false, false, true, true, renderBackgroundDialog, false, fheroes2::getLanguageFromAbbreviation( Settings::Get().getGameLanguage() ) );
+    Kingdom & kingdom = world.GetKingdom( Settings::Get().CurrentColor() );
+    const VecCastles & castles = kingdom.GetCastles();
+    VecCastles::const_iterator castleIterator = std::find( castles.begin(), castles.end(), &castle );
+    if ( castleIterator == castles.end() ) {
+        return;
+    }
+
+    bool openConstructionWindow = false;
+    bool openMageGuildWindow = false;
+    Castle::CastleDialogReturnValue result = ( *castleIterator )->OpenDialog( openConstructionWindow, openMageGuildWindow, false, renderBackgroundDialog );
+
+    while ( result != Castle::CastleDialogReturnValue::Close ) {
+        switch ( result ) {
+        case Castle::CastleDialogReturnValue::PreviousCastle:
+        case Castle::CastleDialogReturnValue::PreviousConstructionWindow:
+        case Castle::CastleDialogReturnValue::PreviousMageGuildWindow:
+            if ( castleIterator == castles.begin() ) {
+                castleIterator = castles.end();
+            }
+            --castleIterator;
+            break;
+
+        case Castle::CastleDialogReturnValue::NextCastle:
+        case Castle::CastleDialogReturnValue::NextConstructionWindow:
+        case Castle::CastleDialogReturnValue::NextMageGuildWindow:
+            ++castleIterator;
+            if ( castleIterator == castles.end() ) {
+                castleIterator = castles.begin();
+            }
+            break;
+
+        default:
+            break;
+        }
+
+        openConstructionWindow
+            = result == Castle::CastleDialogReturnValue::PreviousConstructionWindow || result == Castle::CastleDialogReturnValue::NextConstructionWindow;
+        openMageGuildWindow = result == Castle::CastleDialogReturnValue::PreviousMageGuildWindow || result == Castle::CastleDialogReturnValue::NextMageGuildWindow;
+        result = ( *castleIterator )->OpenDialog( openConstructionWindow, openMageGuildWindow, false, renderBackgroundDialog );
+    }
+
+    if ( !renderBackgroundDialog ) {
+        return;
+    }
 
     Interface::AdventureMap & adventureMapInterface = Interface::AdventureMap::Get();
     if ( updateFocus ) {
-        adventureMapInterface.SetFocus( &hero, false );
+        Heroes * heroInCastle = world.getTile( ( *castleIterator )->GetIndex() ).getHero();
+        if ( heroInCastle != nullptr ) {
+            adventureMapInterface.SetFocus( heroInCastle, false );
+        }
+        else {
+            adventureMapInterface.SetFocus( *castleIterator );
+        }
     }
+    adventureMapInterface.RedrawFocus();
+}
+
+void Game::OpenHeroesDialog( Heroes & hero, bool updateFocus, const bool renderBackgroundDialog, const bool disableDismiss )
+{
+    Interface::AdventureMap & adventureMapInterface = Interface::AdventureMap::Get();
+
+    const VecHeroes & heroes = hero.GetKingdom().GetHeroes();
+    VecHeroes::const_iterator heroIterator = std::find( heroes.begin(), heroes.end(), &hero );
+    int result = Dialog::ZERO;
+
+    while ( heroIterator != heroes.end() && result != Dialog::CANCEL ) {
+        result = ( *heroIterator )
+                     ->OpenDialog( false, false, disableDismiss, false, renderBackgroundDialog, false,
+                                   fheroes2::getLanguageFromAbbreviation( Settings::Get().getGameLanguage() ) );
+
+        switch ( result ) {
+        case Dialog::PREV:
+            if ( heroIterator == heroes.begin() ) {
+                heroIterator = heroes.end();
+            }
+            --heroIterator;
+            break;
+
+        case Dialog::NEXT:
+            ++heroIterator;
+            if ( heroIterator == heroes.end() ) {
+                heroIterator = heroes.begin();
+            }
+            break;
+
+        case Dialog::DISMISS:
+            ( *heroIterator )->ShowPath( false );
+            ( *heroIterator )->Dismiss( 0 );
+            heroIterator = heroes.end();
+            updateFocus = true;
+            result = Dialog::CANCEL;
+            break;
+
+        default:
+            break;
+        }
+    }
+
+    if ( renderBackgroundDialog && updateFocus ) {
+        if ( heroIterator != heroes.end() ) {
+            adventureMapInterface.SetFocus( *heroIterator, false );
+        }
+        else {
+            adventureMapInterface.ResetFocus( GameFocus::HEROES, false );
+        }
+    }
+
     adventureMapInterface.RedrawFocus();
 }
 

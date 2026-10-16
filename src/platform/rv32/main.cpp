@@ -129,6 +129,11 @@ namespace
             return fail( "hero dialog exit button asset" );
         }
 
+        if ( Assets::getImage( ICN::BUTTON_VERTICAL_DISMISS, 0 ).empty() || Assets::getImage( ICN::BUTTON_VERTICAL_DISMISS, 1 ).empty()
+             || Assets::getImage( ICN::DISMISS_HERO_DISABLED_BUTTON, 0 ).empty() ) {
+            return fail( "hero dialog dismiss button asset" );
+        }
+
         const int dialogButtonIcnIds[] = { ICN::UNIFORM_GOOD_OKAY_BUTTON, ICN::UNIFORM_GOOD_CANCEL_BUTTON, ICN::BUTTON_SMALL_YES_GOOD, ICN::BUTTON_SMALL_NO_GOOD };
         for ( const int icnId : dialogButtonIcnIds ) {
             const fheroes2::Sprite & releasedButton = Assets::getImage( icnId, 0 );
@@ -136,6 +141,25 @@ namespace
             if ( releasedButton.empty() || pressedButton.empty() ) {
                 return fail( "dialog button asset" );
             }
+        }
+
+        const int castleButtonIcnIds[] = { ICN::BUTTON_EXIT_TOWN, ICN::BUTTON_GUILDWELL_EXIT };
+        for ( const int icnId : castleButtonIcnIds ) {
+            if ( Assets::getImage( icnId, 0 ).empty() || Assets::getImage( icnId, 1 ).empty() ) {
+                return fail( "castle button asset" );
+            }
+        }
+
+        const fheroes2::Sprite & monsterImage = Assets::getImage( ICN::MINI_MONSTER_IMAGE, 0 );
+        const fheroes2::Sprite & monsterShadow = Assets::getImage( ICN::MINI_MONSTER_SHADOW, 0 );
+        if ( monsterImage.empty() || monsterShadow.empty() ) {
+            return fail( "adventure monster assets" );
+        }
+
+        const uint32_t animationIndex = Game::getAdventureMapAnimationIndex();
+        Game::updateAdventureMapAnimationIndex();
+        if ( Game::getAdventureMapAnimationIndex() == animationIndex ) {
+            return fail( "adventure map animation" );
         }
 
         const int32_t sourceIndex = hero.GetIndex();
@@ -215,6 +239,17 @@ namespace
         writeToConsole( "fheroes2 original resource action OK tile=" );
         writeUnsignedToConsole( static_cast<uint32_t>( resourceIndex ) );
         writeToConsole( "\n" );
+
+        const VecCastles & castles = hero.GetKingdom().GetCastles();
+        if ( castles.empty() || castles.front() == nullptr ) {
+            return fail( "castle dialog setup" );
+        }
+
+        Game::OpenCastleDialog( *castles.front(), false, true );
+        writeToConsole( "fheroes2 original castle dialog OK\n" );
+
+        Game::OpenHeroesDialog( hero, false, true, false );
+        writeToConsole( "fheroes2 original hero dialog OK\n" );
 
         return 0;
     }

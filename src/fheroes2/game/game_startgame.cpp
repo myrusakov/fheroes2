@@ -931,6 +931,11 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             }
         }
 
+        if ( Game::validateAnimationDelay( Game::DelayType::MAPS_DELAY ) ) {
+            Game::updateAdventureMapAnimationIndex();
+            _gameArea.SetRedraw();
+        }
+
         if ( needRedraw() ) {
             redraw( 0 );
             fheroes2::Display::instance().render();

@@ -8,7 +8,6 @@ set( FHEROES2_RV32_GAME_ROOT "${FHEROES2_RV32_SOURCE_ROOT}/fheroes2" )
 
 set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/main.cpp"
-    "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/ai.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/gameplay_stubs.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/dir.cpp"
     "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/logging.cpp"
@@ -37,7 +36,12 @@ set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_GAME_ROOT}/ai/ai_battle.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/ai/ai_battle_spell.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/ai/ai_common.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/ai/ai_hero_action.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/ai/ai_personality.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/ai/ai_planner.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/ai/ai_planner_castle.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/ai/ai_planner_hero.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/ai/ai_planner_kingdom.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/army/army.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/army/army_bar.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/army/army_troop.cpp"
@@ -106,6 +110,7 @@ set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_GAME_ROOT}/game/game_mainmenu.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_mainmenu_ui.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_newgame.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/game_over.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_scenarioinfo.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_startgame.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_static.cpp"

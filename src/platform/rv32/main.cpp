@@ -8,6 +8,7 @@
  *   (at your option) any later version.                                   *
  ***************************************************************************/
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -81,7 +82,10 @@ namespace
         if ( !settings.Save( Settings::configFileName ) ) {
             return fail( "in-memory configuration save" );
         }
-        settings.setCurrentMapInfo( maps.front() );
+        const auto mapIterator = std::min_element( maps.begin(), maps.end(), []( const Maps::FileInfo & left, const Maps::FileInfo & right ) {
+            return static_cast<uint32_t>( left.width ) * left.height < static_cast<uint32_t>( right.width ) * right.height;
+        } );
+        settings.setCurrentMapInfo( *mapIterator );
         settings.GetPlayers().SetStartGame();
 
         const Maps::FileInfo & mapInfo = settings.getCurrentMapInfo();
@@ -250,6 +254,21 @@ namespace
 
         Game::OpenHeroesDialog( hero, false, true, false );
         writeToConsole( "fheroes2 original hero dialog OK\n" );
+
+        const uint32_t dayBefore = world.CountDay();
+        const uint32_t movementBeforeNewDay = hero.GetMovePoints();
+        if ( interface.processRV32EndTurn() != fheroes2::GameMode::CANCEL || world.CountDay() != dayBefore + 1U || hero.GetMovePoints() <= movementBeforeNewDay
+             || settings.CurrentColor() != static_cast<PlayerColor>( Players::HumanColors() ) ) {
+            return fail( "turn rollover" );
+        }
+
+        writeToConsole( "fheroes2 turn rollover OK day=" );
+        writeUnsignedToConsole( world.CountDay() );
+        writeToConsole( " movement_points=" );
+        writeUnsignedToConsole( movementBeforeNewDay );
+        writeToConsole( "->" );
+        writeUnsignedToConsole( hero.GetMovePoints() );
+        writeToConsole( "\n" );
 
         return 0;
     }

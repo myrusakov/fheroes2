@@ -238,6 +238,10 @@ fheroes2::GameMode Game::StartBattleOnly()
 fheroes2::GameMode Game::StartGame()
 {
 #if defined( FHEROES2_PLATFORM_RV32 )
+    if ( !Settings::Get().LoadedGameVersion() ) {
+        GameOver::Result::Get().Reset();
+    }
+
     return Interface::AdventureMap::Get().StartGame();
 #else
     const Settings & conf = Settings::Get();
@@ -735,6 +739,108 @@ int Interface::AdventureMap::GetCursorTileIndex( int32_t dstIndex )
     return Cursor::POINTER;
 }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+fheroes2::GameMode Interface::AdventureMap::processRV32EndTurn( const bool processAI )
+{
+    Settings & conf = Settings::Get();
+    GameOver::Result & gameResult = GameOver::Result::Get();
+
+    if ( world.CountDay() > 0 ) {
+        const fheroes2::GameMode gameState = gameResult.checkGameOver();
+        if ( gameState != fheroes2::GameMode::CANCEL ) {
+            return gameState;
+        }
+    }
+
+    if ( processAI ) {
+        std::vector<Player *> sortedPlayers = conf.GetPlayers().getVector();
+        std::sort( sortedPlayers.begin(), sortedPlayers.end(), SortPlayers );
+
+        for ( Player * player : sortedPlayers ) {
+            assert( player != nullptr );
+
+            const PlayerColor playerColor = player->GetColor();
+            Kingdom & kingdom = world.GetKingdom( playerColor );
+            if ( player->GetControl() != CONTROL_AI || !kingdom.isPlay() ) {
+                continue;
+            }
+
+            conf.SetCurrentColor( playerColor );
+            Cursor::Get().SetThemes( Cursor::WAIT );
+            _radar.SetHide( true );
+            _statusPanel.Reset();
+            _statusPanel.SetState( StatusType::STATUS_AITURN );
+            redraw( REDRAW_RADAR | REDRAW_ICONS | REDRAW_BUTTONS | REDRAW_STATUS );
+            fheroes2::Display::instance().render();
+
+            kingdom.ActionNewDayResourceUpdate( nullptr );
+            kingdom.ActionBeforeTurn();
+
+            const fheroes2::GameMode aiResult = AI::Planner::Get().KingdomTurn( kingdom );
+            if ( aiResult != fheroes2::GameMode::END_TURN ) {
+                return aiResult;
+            }
+
+            const fheroes2::GameMode gameState = gameResult.checkGameOver();
+            if ( gameState != fheroes2::GameMode::CANCEL ) {
+                return gameState;
+            }
+        }
+    }
+
+    world.NewDay();
+
+    const fheroes2::GameMode gameState = gameResult.checkGameOver();
+    if ( gameState != fheroes2::GameMode::CANCEL ) {
+        return gameState;
+    }
+
+    const PlayerColor humanColor = static_cast<PlayerColor>( Players::HumanColors() );
+    conf.SetCurrentColor( humanColor );
+    Kingdom & humanKingdom = world.GetKingdom( humanColor );
+
+    if ( 1 < world.CountWeek() && world.BeginWeek() ) {
+        ShowNewWeekDialog();
+    }
+
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    humanKingdom.ActionNewDayResourceUpdate( nullptr );
+#else
+    humanKingdom.ActionNewDayResourceUpdate( []( const EventDate & event, const Funds & funds ) {
+        const auto & language = Settings::Get().getCurrentMapInfo().getSupportedLanguage();
+
+        if ( funds.GetValidItemsCount() ) {
+            fheroes2::showResourceMessage( fheroes2::Text( event.title, fheroes2::FontType::normalYellow(), language ),
+                                           fheroes2::Text( event.message, fheroes2::FontType::normalWhite(), language ), Dialog::OK, funds );
+        }
+        else if ( !event.message.empty() ) {
+            const fheroes2::Text header( event.title, fheroes2::FontType::normalYellow(), language );
+            const fheroes2::Text body( event.message, fheroes2::FontType::normalWhite(), language );
+            fheroes2::showMessage( header, body, Dialog::OK );
+        }
+    } );
+#endif
+    humanKingdom.ActionBeforeTurn();
+
+    if ( world.CountDay() == 1 ) {
+        world.ClearFog( humanColor );
+    }
+    Interface::GameArea::updateMapFogDirections();
+
+    _radar.SetHide( false );
+    _radar.Build();
+    _iconsPanel.resetIcons( ICON_ANY );
+    _iconsPanel.showIcons( ICON_ANY );
+    _statusPanel.Reset();
+    ResetFocus( GameFocus::FIRSTHERO, false );
+    _gameArea.SetUpdateCursor();
+    redraw( REDRAW_ALL );
+    fheroes2::Display::instance().render();
+
+    return fheroes2::GameMode::CANCEL;
+}
+#endif
+
 fheroes2::GameMode Interface::AdventureMap::StartGame()
 {
     Settings & conf = Settings::Get();
@@ -743,25 +849,21 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
     conf.SetCurrentColor( static_cast<PlayerColor>( Players::HumanColors() ) );
 
     // A freshly loaded MP2 map starts at day zero. The regular desktop turn
-    // loop advances it before entering HumanTurn(); do the same here so daily
-    // state is initialized and the status panel is allowed to draw its day,
-    // funds and focused-army sections.
-    if ( world.CountDay() == 0 ) {
-        world.NewDay();
-    }
-
+    // loop advances it before entering HumanTurn(); processRV32EndTurn(false)
+    // performs the same daily initialization while deliberately skipping AI,
+    // because no player has completed a turn yet.
     reset();
     _radar.Build();
     _radar.SetHide( false );
     _iconsPanel.showIcons( ICON_ANY );
     _statusPanel.Reset();
 
-    world.ClearFog( conf.CurrentColor() );
-    Interface::GameArea::updateMapFogDirections();
-    ResetFocus( GameFocus::FIRSTHERO, false );
-    _gameArea.SetUpdateCursor();
-    redraw( REDRAW_ALL );
-    fheroes2::Display::instance().render();
+    if ( world.CountDay() == 0 ) {
+        const fheroes2::GameMode initialTurnResult = processRV32EndTurn( false );
+        if ( initialTurnResult != fheroes2::GameMode::CANCEL ) {
+            return initialTurnResult;
+        }
+    }
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
     return fheroes2::GameMode::CANCEL;
@@ -825,8 +927,10 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             else if ( events.isMouseCursorPosInArea( _buttonsPanel.GetRect() ) ) {
                 const fheroes2::GameMode buttonResult = _buttonsPanel.queueEventProcessing();
                 if ( buttonResult == fheroes2::GameMode::END_TURN ) {
-                    fheroes2::showStandardTextMessage( _( "End Turn" ), _( "Turn processing is not available in the current RV32 milestone yet." ), Dialog::OK );
-                    setRedraw( REDRAW_BUTTONS | REDRAW_STATUS );
+                    const fheroes2::GameMode turnResult = processRV32EndTurn();
+                    if ( turnResult != fheroes2::GameMode::CANCEL ) {
+                        return turnResult;
+                    }
                 }
                 else if ( buttonResult == fheroes2::GameMode::LOAD_GAME ) {
                     fheroes2::showStandardTextMessage( _( "Load Game" ), _( "Loading saved games is not available in the current RV32 milestone yet." ), Dialog::OK );

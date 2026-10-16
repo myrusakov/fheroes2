@@ -17,8 +17,8 @@
 
 #include "army.h"
 #include "castle.h"
-#include "difficulty.h"
 #include "dialog.h"
+#include "difficulty.h"
 #include "game_auto_playtest.h"
 #include "game_exit.h"
 #include "game_hotkeys.h"
@@ -201,6 +201,11 @@ fheroes2::GameMode Game::SelectCampaignScenario( const fheroes2::GameMode, const
     return fheroes2::GameMode::CANCEL;
 }
 
+bool Game::isCampaign()
+{
+    return Settings::Get().isCampaignGameType();
+}
+
 fheroes2::GameMode Game::processExitEvent()
 {
     return fheroes2::GameMode::QUIT_GAME;
@@ -214,33 +219,6 @@ bool Game::QuickSave()
 bool Game::Save( const std::string &, const bool )
 {
     return false;
-}
-
-GameOver::Result & GameOver::Result::Get()
-{
-    static Result result;
-    return result;
-}
-
-void GameOver::Result::Reset()
-{
-    _colors = PlayerColorsSet{ 0 };
-    result = GameOver::COND_NONE;
-}
-
-fheroes2::GameMode GameOver::Result::checkGameOver()
-{
-    return fheroes2::GameMode::CANCEL;
-}
-
-const char * GameOver::GetString( const uint32_t )
-{
-    return "";
-}
-
-std::vector<fheroes2::LocalizedString> GameOver::GetActualDescription( const uint32_t, const std::optional<fheroes2::SupportedLanguage> )
-{
-    return {};
 }
 
 void Game::OpenCastleDialog( Castle & castle, const bool updateFocus, const bool renderBackgroundDialog )

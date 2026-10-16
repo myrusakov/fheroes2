@@ -16,6 +16,11 @@
 #include "dialog_resolution.h"
 #include "mus.h"
 
+namespace fheroes2
+{
+    void interruptAutoPlaytest() {}
+}
+
 int AudioManager::PlaySound( const int )
 {
     return -1;

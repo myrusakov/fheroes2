@@ -23,11 +23,17 @@ updates world tile occupancy, movement points and fog through the original
 `Heroes::Action()` dispatcher. Resource, artifact, skill, morale, luck,
 dwelling, capture, teleport and other adventure actions use the original game
 rules and dialogs. The complete original battle module and its battle AI are
-linked as well; audio calls cross an intentionally silent RV32 platform
-boundary. Cosmetic object fade-in/fade-out transitions advance directly to
-their final state on RV32: thirteen full adventure-map redraws for one pickup
-would otherwise cost billions of guest instructions. The underlying original
-object action and world mutation are unchanged. The RV32 display backend
+linked as well. The End Turn button also runs the complete original strategic
+AI planner for every active computer kingdom. After the AI players finish,
+`World::NewDay()` applies the normal daily, weekly and monthly world updates,
+restores hero movement, updates kingdom resources and returns control to the
+human player. Original win and loss conditions are checked between turns; the
+RV32 build skips only the desktop result videos. Audio calls cross an
+intentionally silent RV32 platform boundary. Cosmetic object fade-in/fade-out
+transitions advance directly to their final state on RV32: thirteen full
+adventure-map redraws for one pickup would otherwise cost billions of guest
+instructions. The underlying original object action and world mutation are
+unchanged. The RV32 display backend
 copies the resulting `Display` image to the
 indexed framebuffer through the blitter and issues a `PRESENT` notification.
 The RV32 `LocalEvent` backend translates the
@@ -47,12 +53,11 @@ presented once at its final position instead of redrawing the full viewport
 after every tile. System Options can lower the speed for comparison.
 
 The port currently omits audio output, first-run dialogs and editor paths whose
-platform dependencies are not ported yet. Save/load data, turn processing and
-strategic-map AI remain disabled. File Options is present, but
-saving is intentionally reported as unavailable rather than writing an
-incomplete save. System-option changes apply to the current run; they are not
-written to `fheroes2.cfg` while the RV32 FAT32 layer is read-only. Other game
-types remain visible but disabled.
+platform dependencies are not ported yet. Save/load data remain disabled. File
+Options is present, but saving is intentionally reported as unavailable rather
+than writing an incomplete save. System-option changes apply to the current
+run; they are not written to `fheroes2.cfg` while the RV32 FAT32 layer is
+read-only. Other game types remain visible but disabled.
 
 Original ICN resources and the small set of RV32-side derivatives required by
 the connected screens are enabled at this stage. This includes the extra

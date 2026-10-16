@@ -145,6 +145,13 @@ namespace Interface
 
         fheroes2::GameMode StartGame();
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        // Completes the current human turn, runs the original AI turns and
+        // prepares the next human day. The initial day passes false because
+        // no player has completed a turn yet.
+        fheroes2::GameMode processRV32EndTurn( const bool processAI = true );
+#endif
+
         void mouseCursorAreaClickLeft( const int32_t tileIndex ) override;
         void mouseCursorAreaPressRight( const int32_t tileIndex ) const override;
         void mouseCursorAreaLongPressLeft( const int32_t tileIndex ) override;

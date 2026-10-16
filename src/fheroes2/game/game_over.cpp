@@ -245,6 +245,7 @@ namespace
         }
     }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     Video::Subtitle standardGameResults()
     {
         // Get data for ratings text.
@@ -273,6 +274,7 @@ namespace
         // Set subtitles top-center position (475,110) to render results over the black rectangle of burned picture in WIN.SMK video.
         return { ratingText, 5000, UINT32_MAX, { 475, 110 }, 140 };
     }
+#endif
 }
 
 const char * GameOver::GetString( uint32_t cond )
@@ -541,7 +543,9 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
                 }
 
                 AudioManager::ResetAudio();
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 Video::ShowVideo( { { "LOSE.SMK", Video::VideoControl::PLAY_CUTSCENE_LOOP } } );
+#endif
 
                 return fheroes2::GameMode::MAIN_MENU;
             }
@@ -556,12 +560,16 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
                 }
 
                 AudioManager::ResetAudio();
+#if defined( FHEROES2_PLATFORM_RV32 )
+                return fheroes2::GameMode::MAIN_MENU;
+#else
                 Video::ShowVideo( { { "WIN.SMK", Video::VideoControl::PLAY_CUTSCENE_WAIT } }, { standardGameResults() }, true );
 
                 // AudioManager::PlayMusic is run here in order to start playing before displaying the high score.
                 AudioManager::PlayMusicAsync( MUS::VICTORY, Music::PlaybackMode::REWIND_AND_PLAY_INFINITE );
 
                 return fheroes2::GameMode::HIGHSCORES_STANDARD;
+#endif
             }
         }
     }
@@ -657,9 +665,11 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
 
             if ( endGame ) {
                 AudioManager::ResetAudio();
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 if ( !isAutoPlaytest ) {
                     Video::ShowVideo( { { "LOSE.SMK", Video::VideoControl::PLAY_CUTSCENE_LOOP } } );
                 }
+#endif
 
                 return fheroes2::GameMode::MAIN_MENU;
             }
@@ -670,11 +680,15 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
             }
 
             AudioManager::ResetAudio();
+#if defined( FHEROES2_PLATFORM_RV32 )
+            return fheroes2::GameMode::MAIN_MENU;
+#else
             if ( !isAutoPlaytest ) {
                 Video::ShowVideo( { { "WIN.SMK", Video::VideoControl::PLAY_CUTSCENE_WAIT } }, { standardGameResults() }, true );
             }
 
             return fheroes2::GameMode::HIGHSCORES_STANDARD;
+#endif
         }
     }
 

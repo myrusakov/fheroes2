@@ -23,8 +23,15 @@ updates world tile occupancy, movement points and fog through the original
 `Heroes::Action()` dispatcher. Resource, artifact, skill, morale, luck,
 dwelling, capture, teleport and other adventure actions use the original game
 rules and dialogs. The complete original battle module and its battle AI are
-linked as well. The End Turn button also runs the complete original strategic
-AI planner for every active computer kingdom. After the AI players finish,
+linked as well. The headless world integration test now enters a neutral
+encounter through the original action dispatcher, resolves it through
+`Battle::Loader()` and verifies experience, surviving army state and removal
+of the defeated stack. Only the test temporarily gives the human kingdom to
+the AI so it cannot block on input; normal gameplay keeps the interactive
+battle interface. RV32 starts with battle speed 10 to reduce animation delays
+on the interpreted target, and the in-game setting can still lower it. The End
+Turn button also runs the complete original strategic AI planner for every
+active computer kingdom. After the AI players finish,
 `World::NewDay()` applies the normal daily, weekly and monthly world updates,
 restores hero movement, updates kingdom resources and returns control to the
 human player. Original win and loss conditions are checked between turns; the

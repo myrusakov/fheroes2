@@ -27,7 +27,10 @@
 #include "maps.h"
 #include "maps_fileinfo.h"
 #include "maps_tiles.h"
+#include "maps_tiles_helper.h"
+#include "monster.h"
 #include "mp2.h"
+#include "players.h"
 #include "resource.h"
 #include "route.h"
 #include "screen.h"
@@ -255,6 +258,55 @@ namespace
         Game::OpenHeroesDialog( hero, false, true, false );
         writeToConsole( "fheroes2 original hero dialog OK\n" );
 
+        int32_t monsterIndex = -1;
+        for ( int32_t tileIndex = 0; tileIndex < world.getSize(); ++tileIndex ) {
+            if ( world.getTile( tileIndex ).getMainObjectType() == MP2::OBJ_MONSTER ) {
+                monsterIndex = tileIndex;
+                break;
+            }
+        }
+
+        if ( monsterIndex < 0 ) {
+            return fail( "neutral monster lookup" );
+        }
+
+        // Exercise the complete adventure-object battle path without waiting
+        // for interactive input in the headless integration test. The regular
+        // RV32 guest keeps the human player and therefore opens the original
+        // interactive battle UI.
+        Maps::Tile & monsterTile = world.getTile( monsterIndex );
+        Maps::setMonsterOnTile( monsterTile, Monster( Monster::PEASANT ), 1 );
+        Maps::setMonsterOnTileJoinCondition( monsterTile, Monster::JOIN_CONDITION_SKIP );
+
+        const uint32_t experienceBeforeBattle = hero.GetExperience();
+        const uint32_t armyCountBeforeBattle = hero.GetArmy().getTotalCount();
+        const PlayerColor heroColor = hero.GetColor();
+        const int heroControl = Players::GetPlayerControl( heroColor );
+        const bool battleAutoResolve = settings.BattleAutoResolve();
+
+        Players::SetPlayerControl( heroColor, CONTROL_AI );
+        settings.setBattleAutoResolve( true );
+        hero.Action( monsterIndex );
+        settings.setBattleAutoResolve( battleAutoResolve );
+        Players::SetPlayerControl( heroColor, heroControl );
+
+        if ( !hero.GetArmy().isValid() || hero.GetExperience() <= experienceBeforeBattle || hero.GetArmy().getTotalCount() > armyCountBeforeBattle
+             || world.getTile( monsterIndex ).getMainObjectType() == MP2::OBJ_MONSTER ) {
+            return fail( "neutral monster battle" );
+        }
+
+        writeToConsole( "fheroes2 original neutral battle OK tile=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( monsterIndex ) );
+        writeToConsole( " experience=" );
+        writeUnsignedToConsole( experienceBeforeBattle );
+        writeToConsole( "->" );
+        writeUnsignedToConsole( hero.GetExperience() );
+        writeToConsole( " army=" );
+        writeUnsignedToConsole( armyCountBeforeBattle );
+        writeToConsole( "->" );
+        writeUnsignedToConsole( hero.GetArmy().getTotalCount() );
+        writeToConsole( "\n" );
+
         const uint32_t dayBefore = world.CountDay();
         const uint32_t movementBeforeNewDay = hero.GetMovePoints();
         if ( interface.processRV32EndTurn() != fheroes2::GameMode::CANCEL || world.CountDay() != dayBefore + 1U || hero.GetMovePoints() <= movementBeforeNewDay
@@ -313,6 +365,7 @@ int main()
     // movement and action logic but skips the cosmetic per-pixel walk
     // animation.  The player can lower it from System Options for comparison.
     Settings::Get().SetHeroesMoveSpeed( 10 );
+    Settings::Get().SetBattleSpeed( 10 );
     Game::initAnimateDelays();
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )

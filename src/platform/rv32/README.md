@@ -28,8 +28,15 @@ encounter through the original action dispatcher, resolves it through
 `Battle::Loader()` and verifies experience, surviving army state and removal
 of the defeated stack. Only the test temporarily gives the human kingdom to
 the AI so it cannot block on input; normal gameplay keeps the interactive
-battle interface. RV32 starts with battle speed 10 to reduce animation delays
-on the interpreted target, and the in-game setting can still lower it. The End
+battle interface. The same test also executes complete rendered field and
+castle-siege battles. These use the original battlefield, AI commands, ranged
+attack, castle towers and hero catapult, and preserve the final siege frame for
+visual regression checks. Manual battles use the same `Battle::Interface`
+event loop for movement, melee and ranged attacks, spells, skip, auto-combat,
+retreat and surrender. The desktop first-run default enables automatic battle
+resolution, so the RV32 entry point explicitly disables it until persistent
+configuration is available. RV32 starts with battle speed 10 to reduce animation
+delays on the interpreted target, and the in-game setting can still lower it. The End
 Turn button also runs the complete original strategic AI planner for every
 active computer kingdom. After the AI players finish,
 `World::NewDay()` applies the normal daily, weekly and monthly world updates,

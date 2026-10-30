@@ -13,6 +13,10 @@
 #include <vector>
 
 #include "agg.h"
+#include "army.h"
+#include "battle_arena.h"
+#include "battle_army.h"
+#include "castle.h"
 #include "cursor.h"
 #include "filesystem.h"
 #include "game.h"
@@ -21,6 +25,7 @@
 #include "game_interface.h"
 #include "heroes.h"
 #include "icn.h"
+#include "image.h"
 #include "image_palette.h"
 #include "kingdom.h"
 #include "localevent.h"
@@ -31,6 +36,7 @@
 #include "monster.h"
 #include "mp2.h"
 #include "players.h"
+#include "rand.h"
 #include "resource.h"
 #include "route.h"
 #include "screen.h"
@@ -322,6 +328,101 @@ namespace
         writeUnsignedToConsole( hero.GetMovePoints() );
         writeToConsole( "\n" );
 
+        const auto runRenderedBattle = [heroColor]( const int32_t tileIndex, const Monster & attackerMonster, const uint32_t attackerCount,
+                                                    const Monster & defenderMonster, const uint32_t defenderCount ) {
+            Army attackingArmy;
+            attackingArmy.SetColor( heroColor );
+            if ( !attackingArmy.JoinTroop( attackerMonster, attackerCount, true ) ) {
+                return false;
+            }
+
+            Army defendingArmy;
+            defendingArmy.SetColor( PlayerColor::NONE );
+            if ( !defendingArmy.JoinTroop( defenderMonster, defenderCount, true ) ) {
+                return false;
+            }
+
+            Rand::PCG32 randomGenerator( 0x52563332U + static_cast<uint32_t>( tileIndex ) );
+            Battle::Result result;
+            {
+                Battle::Arena arena( attackingArmy, defendingArmy, tileIndex, true, randomGenerator );
+                while ( arena.BattleValid() ) {
+                    arena.Turns();
+                }
+
+                result = arena.GetResult();
+                arena.getAttackingForce().syncOriginalArmy();
+                arena.getDefendingForce().syncOriginalArmy();
+            }
+
+            return result.isAttackerWin() && attackingArmy.isValid() && !defendingArmy.isValid();
+        };
+
+        Players::SetPlayerControl( heroColor, CONTROL_AI );
+
+        if ( !runRenderedBattle( monsterIndex, Monster( Monster::ARCHER ), 10, Monster( Monster::PEASANT ), 1 ) ) {
+            Players::SetPlayerControl( heroColor, heroControl );
+            return fail( "rendered field battle" );
+        }
+        writeToConsole( "fheroes2 rendered field battle OK\n" );
+
+        Castle * siegeCastle = nullptr;
+        for ( int32_t tileIndex = 0; tileIndex < world.getSize(); ++tileIndex ) {
+            Castle * const castle = world.getCastleEntrance( Maps::GetPoint( tileIndex ) );
+            if ( castle != nullptr && castle->isCastle() && castle->GetColor() != heroColor && castle->GetColor() != PlayerColor::NONE ) {
+                siegeCastle = castle;
+                break;
+            }
+        }
+
+        if ( siegeCastle == nullptr ) {
+            Players::SetPlayerControl( heroColor, heroControl );
+            return fail( "siege castle lookup" );
+        }
+
+        const PlayerColor defenderColor = siegeCastle->GetColor();
+        const int defenderControl = Players::GetPlayerControl( defenderColor );
+        Players::SetPlayerControl( defenderColor, CONTROL_AI );
+
+        const Troops originalHeroArmy( hero.GetArmy().getTroops() );
+        hero.GetArmy().Clean();
+        const bool siegeArmyReady = hero.GetArmy().JoinTroop( Monster( Monster::TITAN ), 10, true );
+
+        Army siegeDefenders;
+        siegeDefenders.SetColor( defenderColor );
+        const bool siegeDefendersReady = siegeDefenders.JoinTroop( Monster( Monster::PEASANT ), 1, true );
+
+        Battle::Result siegeResult;
+        fheroes2::Image siegeFrame;
+        if ( siegeArmyReady && siegeDefendersReady ) {
+            Rand::PCG32 randomGenerator( 0x53494547U + static_cast<uint32_t>( siegeCastle->GetIndex() ) );
+            Battle::Arena arena( hero.GetArmy(), siegeDefenders, siegeCastle->GetIndex(), true, randomGenerator );
+            while ( arena.BattleValid() ) {
+                arena.Turns();
+            }
+
+            siegeResult = arena.GetResult();
+            arena.getAttackingForce().syncOriginalArmy();
+            arena.getDefendingForce().syncOriginalArmy();
+            siegeFrame = fheroes2::Display::instance();
+        }
+
+        const bool siegeSucceeded = siegeArmyReady && siegeDefendersReady && siegeResult.isAttackerWin() && hero.GetArmy().isValid() && !siegeDefenders.isValid();
+        hero.GetArmy().Assign( originalHeroArmy );
+        Players::SetPlayerControl( defenderColor, defenderControl );
+        Players::SetPlayerControl( heroColor, heroControl );
+
+        if ( !siegeSucceeded ) {
+            return fail( "rendered siege battle" );
+        }
+
+        fheroes2::Copy( siegeFrame, fheroes2::Display::instance() );
+        fheroes2::Display::instance().render();
+
+        writeToConsole( "fheroes2 rendered siege battle OK tile=" );
+        writeUnsignedToConsole( static_cast<uint32_t>( siegeCastle->GetIndex() ) );
+        writeToConsole( "\n" );
+
         return 0;
     }
 #endif
@@ -366,6 +467,7 @@ int main()
     // animation.  The player can lower it from System Options for comparison.
     Settings::Get().SetHeroesMoveSpeed( 10 );
     Settings::Get().SetBattleSpeed( 10 );
+    Settings::Get().setBattleAutoResolve( false );
     Game::initAnimateDelays();
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )

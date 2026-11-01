@@ -70,6 +70,7 @@
 #include "tools.h"
 #include "translations.h"
 #include "ui_dialog.h"
+#include "ui_text.h"
 #include "ui_tool.h"
 #include "view_world.h"
 #include "world.h"
@@ -339,7 +340,22 @@ fheroes2::GameMode Interface::AdventureMap::EventSaveGame() const
             continue;
         }
 
-        if ( Game::Save( filename ) ) {
+        bool saved = false;
+#if defined( FHEROES2_PLATFORM_RV32 )
+        {
+            fheroes2::Display & display = fheroes2::Display::instance();
+            const fheroes2::Text savingText( _( "Saving..." ), fheroes2::FontType::normalWhite() );
+            const Dialog::FrameBox savingBox( savingText.height() + 20 );
+            const fheroes2::Rect & area = savingBox.GetArea();
+            savingText.draw( area.x + ( area.width - savingText.width() ) / 2, area.y + ( area.height - savingText.height() ) / 2, display );
+            display.render();
+            saved = Game::Save( filename );
+        }
+#else
+        saved = Game::Save( filename );
+#endif
+
+        if ( saved ) {
             fheroes2::showStandardTextMessage( "", _( "Game saved successfully." ), Dialog::OK );
         }
         else {

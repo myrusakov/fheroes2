@@ -22,6 +22,8 @@ namespace Logging
         return 0;
     }
 
+    void setDebugLevel( const int ) {}
+
     bool isTextSupportModeEnabled()
     {
         return false;

@@ -864,6 +864,22 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             return initialTurnResult;
         }
     }
+    else {
+        // A loaded game has already passed its first-day initialization, but
+        // the adventure interface still has to replace the main-menu frame in
+        // its entirety. Partial panel redraws leave untouched border pixels
+        // from the screen that was visible before loading the save.
+        _iconsPanel.resetIcons( ICON_ANY );
+        _iconsPanel.showIcons( ICON_ANY );
+        // Fog rendering directions are a derived cache and deliberately are
+        // not serialized. Freshly deserialized tiles therefore look fully
+        // covered by fog until this cache is rebuilt for the current player.
+        Interface::GameArea::updateMapFogDirections();
+        ResetFocus( GameFocus::FIRSTHERO, false );
+        _gameArea.SetUpdateCursor();
+        redraw( REDRAW_ALL );
+        fheroes2::Display::instance().render();
+    }
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
     return fheroes2::GameMode::CANCEL;
@@ -921,24 +937,43 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
                 }
             }
 
-            if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
+            const auto processButtonsResult = [this]( const fheroes2::GameMode buttonResult ) {
+                if ( buttonResult == fheroes2::GameMode::END_TURN ) {
+                    return processRV32EndTurn();
+                }
+                if ( buttonResult == fheroes2::GameMode::LOAD_GAME ) {
+                    const fheroes2::GameMode loadResult = Game::Load( "/files/save/RV32SAVE.sav" );
+                    if ( loadResult == fheroes2::GameMode::CANCEL ) {
+                        setRedraw( REDRAW_ALL );
+                    }
+                    return loadResult;
+                }
+                return buttonResult;
+            };
+
+            fheroes2::GameMode panelResult = fheroes2::GameMode::CANCEL;
+
+            // A click belongs to the panel where the mouse button was pressed,
+            // even if the cursor moves before release. The regular fheroes2
+            // event loop observes this capture state; the original RV32 loop
+            // only checked the current cursor position and could lose clicks.
+            if ( _statusPanel.isMouseCaptured() ) {
+                _statusPanel.QueueEventProcessing();
+            }
+            else if ( _buttonsPanel.isMouseCaptured() ) {
+                panelResult = processButtonsResult( _buttonsPanel.queueEventProcessing() );
+            }
+            else if ( _iconsPanel.isMouseCaptured() ) {
+                _iconsPanel.queueEventProcessing();
+            }
+            else if ( _radar.isMouseCaptured() ) {
+                _radar.QueueEventProcessing();
+            }
+            else if ( events.isMouseCursorPosInArea( _statusPanel.GetRect() ) ) {
                 _statusPanel.QueueEventProcessing();
             }
             else if ( events.isMouseCursorPosInArea( _buttonsPanel.GetRect() ) ) {
-                const fheroes2::GameMode buttonResult = _buttonsPanel.queueEventProcessing();
-                if ( buttonResult == fheroes2::GameMode::END_TURN ) {
-                    const fheroes2::GameMode turnResult = processRV32EndTurn();
-                    if ( turnResult != fheroes2::GameMode::CANCEL ) {
-                        return turnResult;
-                    }
-                }
-                else if ( buttonResult == fheroes2::GameMode::LOAD_GAME ) {
-                    fheroes2::showStandardTextMessage( _( "Load Game" ), _( "Loading saved games is not available in the current RV32 milestone yet." ), Dialog::OK );
-                    setRedraw( REDRAW_BUTTONS | REDRAW_STATUS );
-                }
-                else if ( buttonResult != fheroes2::GameMode::CANCEL ) {
-                    return buttonResult;
-                }
+                panelResult = processButtonsResult( _buttonsPanel.queueEventProcessing() );
             }
             else if ( events.isMouseCursorPosInArea( _iconsPanel.GetRect() ) ) {
                 _iconsPanel.queueEventProcessing();
@@ -948,6 +983,10 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             }
             else if ( events.isMouseCursorPosInArea( _gameArea.GetROI() ) ) {
                 _gameArea.QueueEventProcessing();
+            }
+
+            if ( panelResult != fheroes2::GameMode::CANCEL ) {
+                return panelResult;
             }
 
             if ( _gameArea.NeedScroll() ) {
@@ -1295,9 +1334,7 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
         // We went through all the players, but the current player from the save file is still not found,
         // something is clearly wrong here
         if ( skipTurns ) {
-            DEBUG_LOG( DBG_GAME, DBG_WARN,
-                       "the current player from the save file was not found"
-                           << ", player color: " << Color::String( conf.CurrentColor() ) )
+            DEBUG_LOG( DBG_GAME, DBG_WARN, "the current player from the save file was not found" << ", player color: " << Color::String( conf.CurrentColor() ) )
 
             res = fheroes2::GameMode::MAIN_MENU;
         }

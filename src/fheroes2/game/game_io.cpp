@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <ctime>
 #include <ostream>
 #include <utility>
@@ -47,13 +48,21 @@
 #include "ui_font.h"
 #include "ui_language.h"
 #include "world.h"
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include "zzlib.h"
+#else
+#include "filesystem.h"
+#endif
 
 namespace
 {
     const std::string autoSaveName{ "AUTOSAVE" };
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    const std::string quickSaveName{ "QUICKSAV" };
+#else
     const std::string quickSaveName{ "QUICKSAVE" };
+#endif
 
     const uint16_t saveFileMagicNumber{ 0xFF03 };
 
@@ -117,26 +126,12 @@ bool Game::Save( const std::string & filePath, const bool autoSave /* = false */
 {
     DEBUG_LOG( DBG_GAME, DBG_INFO, filePath )
 
-    StreamFile fileStream;
-    fileStream.setBigendian( true );
-
-    if ( !fileStream.open( filePath, "wb" ) ) {
-        DEBUG_LOG( DBG_GAME, DBG_WARN, "Error opening the file " << filePath )
-        return false;
-    }
-
     // Always use the latest version of the file save format
     SetVersionOfCurrentSaveFile( CURRENT_FORMAT_VERSION );
     const uint16_t saveFileVersion = CURRENT_FORMAT_VERSION;
 
     // Header
     const Settings & conf = Settings::Get();
-
-    fileStream << saveFileMagicNumber << std::to_string( saveFileVersion ) << saveFileVersion
-               << HeaderSAV( conf.getCurrentMapInfo(), conf.GameType(), world.GetDay(), world.GetWeek(), world.GetMonth() );
-    if ( fileStream.fail() ) {
-        return false;
-    }
 
     RWStreamBuf dataStream;
     dataStream.setBigendian( true );
@@ -152,9 +147,48 @@ bool Game::Save( const std::string & filePath, const bool autoSave /* = false */
 
     // End-of-data marker
     dataStream << saveFileMagicNumber;
-    if ( dataStream.fail() || !Compression::zipStreamBuf( dataStream, fileStream ) ) {
+    if ( dataStream.fail() ) {
         return false;
     }
+
+#if defined( FHEROES2_PLATFORM_RV32 )
+    // Keep the previous save intact while the world is being serialized and
+    // the new file is being written. The final FAT directory-entry swap is
+    // much shorter than the complete save operation.
+    const std::string outputPath = System::concatPath( GetSaveDir(), "RV32TMP.sav" );
+#else
+    const std::string & outputPath = filePath;
+#endif
+
+    StreamFile fileStream;
+    fileStream.setBigendian( true );
+
+    if ( !fileStream.open( outputPath, "wb" ) ) {
+        DEBUG_LOG( DBG_GAME, DBG_WARN, "Error opening the file " << outputPath )
+        return false;
+    }
+
+    fileStream << saveFileMagicNumber << std::to_string( saveFileVersion ) << saveFileVersion
+               << HeaderSAV( conf.getCurrentMapInfo(), conf.GameType(), world.GetDay(), world.GetWeek(), world.GetMonth() );
+    if ( fileStream.fail() ) {
+        return false;
+    }
+#if defined( FHEROES2_PLATFORM_RV32 )
+    fileStream.put32( static_cast<uint32_t>( dataStream.size() ) );
+    fileStream.putRaw( dataStream.data(), dataStream.size() );
+    if ( fileStream.fail() ) {
+        return false;
+    }
+    fileStream.close();
+    if ( rv32_filesystem_replace( outputPath.c_str(), filePath.c_str() ) != 0 ) {
+        DEBUG_LOG( DBG_GAME, DBG_WARN, "Error replacing the file " << filePath )
+        return false;
+    }
+#else
+    if ( !Compression::zipStreamBuf( dataStream, fileStream ) ) {
+        return false;
+    }
+#endif
 
     if ( !autoSave ) {
         Game::SetLastSaveName( filePath );
@@ -167,7 +201,13 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
 {
     DEBUG_LOG( DBG_GAME, DBG_INFO, filePath )
 
-    const auto showGenericErrorMessage = []() { fheroes2::showStandardTextMessage( _( "Error" ), _( "The save file is corrupted." ), Dialog::OK ); };
+    const auto showGenericErrorMessage = []() {
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+        std::puts( "RV32 save load error: corrupted data" );
+#else
+        fheroes2::showStandardTextMessage( _( "Error" ), _( "The save file is corrupted." ), Dialog::OK );
+#endif
+    };
 
     StreamFile fileStream;
     fileStream.setBigendian( true );
@@ -175,7 +215,13 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
     if ( !fileStream.open( filePath, "rb" ) ) {
         DEBUG_LOG( DBG_GAME, DBG_WARN, "Error opening the file " << filePath )
 
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+        std::puts( "RV32 save load error: open" );
+#elif defined( FHEROES2_PLATFORM_RV32 )
+        fheroes2::showStandardTextMessage( _( "Load Game" ), _( "No save files to load." ), Dialog::OK );
+#else
         showGenericErrorMessage();
+#endif
 
         return fheroes2::GameMode::CANCEL;
     }
@@ -213,7 +259,11 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
         errorMessage += std::to_string( LAST_SUPPORTED_FORMAT_VERSION );
         errorMessage += ".\n";
 
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+        std::printf( "RV32 save load error: unsupported version=%u\n", static_cast<unsigned>( saveFileVersion ) );
+#else
         fheroes2::showStandardTextMessage( _( "Error" ), errorMessage, Dialog::OK );
+#endif
 
         return fheroes2::GameMode::CANCEL;
     }
@@ -224,8 +274,18 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
     fileStream >> header;
 
     Settings & conf = Settings::Get();
+    // The main menu has not selected Standard/Campaign/Hot Seat yet. In that
+    // state the save header is the authority; the fully serialized Settings
+    // object below will restore the same value once the payload is read.
+    if ( conf.GameType() == 0 && header.gameType != 0 ) {
+        conf.SetGameType( header.gameType );
+    }
     if ( ( conf.GameType() & header.gameType ) == 0 ) {
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+        std::printf( "RV32 save load error: game type current=%d saved=%d\n", conf.GameType(), header.gameType );
+#else
         fheroes2::showStandardTextMessage( _( "Error" ), _( "This file contains a save with an invalid game type." ), Dialog::OK );
+#endif
 
         return fheroes2::GameMode::CANCEL;
     }
@@ -233,10 +293,20 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
     RWStreamBuf dataStream;
     dataStream.setBigendian( true );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+    const uint32_t rawSize = fileStream.get32();
+    const std::vector<uint8_t> rawData = fileStream.getRaw( rawSize );
+    if ( fileStream.fail() || rawData.size() != rawSize ) {
+        showGenericErrorMessage();
+        return fheroes2::GameMode::CANCEL;
+    }
+    dataStream.putRaw( rawData.data(), rawData.size() );
+#else
     if ( !Compression::unzipStream( fileStream, dataStream ) ) {
         showGenericErrorMessage();
         return fheroes2::GameMode::CANCEL;
     }
+#endif
 
     if ( ( header.requirements & HeaderSAV::REQUIRES_POL_RESOURCES ) && !conf.isPriceOfLoyaltySupported() ) {
         fheroes2::showStandardTextMessage( _( "Error" ),
@@ -384,13 +454,11 @@ std::string Game::GetSaveFileBaseName()
     std::string baseName = Settings::Get().getCurrentMapInfo().name;
 
     // Replace all non-ASCII characters by exclamation marks
-    std::replace_if(
-        baseName.begin(), baseName.end(), []( const unsigned char c ) { return ( c > 127 ); }, '!' );
+    std::replace_if( baseName.begin(), baseName.end(), []( const unsigned char c ) { return ( c > 127 ); }, '!' );
     // Remove all non-printable characters
     baseName.erase( std::remove_if( baseName.begin(), baseName.end(), []( const unsigned char c ) { return !std::isprint( c ); } ), baseName.end() );
     // Replace all remaining non-alphanumeric characters (excluding exclamation marks) by underscores
-    std::replace_if(
-        baseName.begin(), baseName.end(), []( const unsigned char c ) { return ( c != '!' && !std::isalnum( c ) ); }, '_' );
+    std::replace_if( baseName.begin(), baseName.end(), []( const unsigned char c ) { return ( c != '!' && !std::isalnum( c ) ); }, '_' );
     // If in the end there are no characters left, set the base name to "newgame"
     if ( baseName.empty() ) {
         baseName = "newgame";

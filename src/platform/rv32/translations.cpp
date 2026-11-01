@@ -92,6 +92,11 @@ namespace fheroes2
         return SupportedLanguage::English;
     }
 
+    CodePage getCodePage( const SupportedLanguage )
+    {
+        return CodePage::ASCII;
+    }
+
     std::vector<SupportedLanguage> getSupportedLanguages()
     {
         return { SupportedLanguage::English };
@@ -119,9 +124,4 @@ namespace fheroes2
 
     void updateAlphabet( const std::string & ) {}
 
-    void fixFrenchCharactersForMP2Map( std::string & )
-    {
-        // The first RV32 port uses the English resource set. The desktop
-        // implementation only rewrites bytes from the original French assets.
-    }
 }

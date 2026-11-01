@@ -68,7 +68,7 @@ void Music::setVolume( const int ) {}
 
 std::string Dialog::SelectFileSave()
 {
-    return {};
+    return "/files/save/RV32SAVE.sav";
 }
 
 bool Dialog::SelectResolution()

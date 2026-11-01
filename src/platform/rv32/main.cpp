@@ -41,6 +41,7 @@
 #include "route.h"
 #include "screen.h"
 #include "settings.h"
+#include "system.h"
 #include "world.h"
 
 namespace
@@ -95,6 +96,7 @@ namespace
             return static_cast<uint32_t>( left.width ) * left.height < static_cast<uint32_t>( right.width ) * right.height;
         } );
         settings.setCurrentMapInfo( *mapIterator );
+        settings.SetGameType( Game::TYPE_STANDARD );
         settings.GetPlayers().SetStartGame();
 
         const Maps::FileInfo & mapInfo = settings.getCurrentMapInfo();
@@ -153,6 +155,19 @@ namespace
             const fheroes2::Sprite & pressedButton = Assets::getImage( icnId, 1 );
             if ( releasedButton.empty() || pressedButton.empty() ) {
                 return fail( "dialog button asset" );
+            }
+        }
+
+        const int fileDialogButtonIcnIds[] = { ICN::BUTTONS_FILE_DIALOG_GOOD, ICN::BUTTONS_FILE_DIALOG_EVIL };
+        for ( const int icnId : fileDialogButtonIcnIds ) {
+            if ( Assets::getImageCount( icnId ) != 12 ) {
+                return fail( "file dialog button count" );
+            }
+
+            for ( uint32_t imageId = 0; imageId < 12; ++imageId ) {
+                if ( Assets::getImage( icnId, imageId ).empty() ) {
+                    return fail( "file dialog button asset" );
+                }
             }
         }
 
@@ -423,6 +438,39 @@ namespace
         writeUnsignedToConsole( static_cast<uint32_t>( siegeCastle->GetIndex() ) );
         writeToConsole( "\n" );
 
+        const uint32_t savedDay = world.GetDay();
+        constexpr const char * savePath = "/files/save/RV32SAVE.sav";
+        if ( !System::IsFile( savePath ) && !Game::Save( savePath ) ) {
+            return fail( "game save" );
+        }
+        // Loading from the main menu starts before a game type is selected.
+        settings.SetGameType( 0 );
+        if ( Game::Load( savePath ) != fheroes2::GameMode::START_GAME || world.GetDay() != savedDay ) {
+            return fail( "game save reload" );
+        }
+
+        // Reproduce loading from the main menu: no pixel from the previous
+        // screen may survive the first adventure-map frame.
+        fheroes2::Display & display = fheroes2::Display::instance();
+        constexpr uint8_t untouchedPixel = 0xFE;
+        display.fill( untouchedPixel );
+        for ( int32_t tileId = 0; tileId < world.getSize(); ++tileId ) {
+            world.getTile( tileId ).setFogDirection( DIRECTION_ALL );
+        }
+        if ( Game::StartGame() != fheroes2::GameMode::CANCEL ) {
+            return fail( "loaded game start" );
+        }
+        if ( std::all_of( display.image(), display.image() + display.width(), []( const uint8_t pixel ) { return pixel == untouchedPixel; } ) ) {
+            return fail( "loaded game full redraw" );
+        }
+
+        const Heroes * const loadedHero = Interface::GetFocusHeroes();
+        if ( loadedHero == nullptr || world.getTile( loadedHero->GetIndex() ).getFogDirection() == DIRECTION_ALL ) {
+            return fail( "loaded game fog directions" );
+        }
+
+        writeToConsole( "fheroes2 RV32 save and reload OK\n" );
+
         return 0;
     }
 #endif
@@ -436,7 +484,12 @@ int main()
         return fail( "FAT32 mount" );
     }
 
-    Settings::Get().SetProgramPath( "/fheroes2" );
+    Settings & settings = Settings::Get();
+    settings.SetProgramPath( "/fheroes2" );
+    const bool configurationLoaded = settings.Read( "/fheroes2.cfg" );
+    if ( configurationLoaded ) {
+        writeToConsole( "fheroes2 RV32 configuration loaded\n" );
+    }
 
     const ListFiles archives = Settings::FindFiles( "data", ".agg", false );
     if ( archives.empty() ) {
@@ -465,9 +518,11 @@ int main()
     // interpreted RV32 target.  Start at speed 10, which keeps the original
     // movement and action logic but skips the cosmetic per-pixel walk
     // animation.  The player can lower it from System Options for comparison.
-    Settings::Get().SetHeroesMoveSpeed( 10 );
-    Settings::Get().SetBattleSpeed( 10 );
-    Settings::Get().setBattleAutoResolve( false );
+    if ( !configurationLoaded ) {
+        settings.SetHeroesMoveSpeed( 10 );
+        settings.SetBattleSpeed( 10 );
+        settings.setBattleAutoResolve( false );
+    }
     Game::initAnimateDelays();
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
@@ -493,6 +548,9 @@ int main()
         else if ( result == fheroes2::GameMode::START_GAME ) {
             writeToConsole( "Selected MP2 world loaded\n" );
             result = Game::StartGame();
+        }
+        else if ( result == fheroes2::GameMode::LOAD_GAME ) {
+            result = Game::Load( "/files/save/RV32SAVE.sav" );
         }
         else {
             break;

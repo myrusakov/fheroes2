@@ -211,16 +211,6 @@ fheroes2::GameMode Game::processExitEvent()
     return fheroes2::GameMode::QUIT_GAME;
 }
 
-bool Game::QuickSave()
-{
-    return false;
-}
-
-bool Game::Save( const std::string &, const bool )
-{
-    return false;
-}
-
 void Game::OpenCastleDialog( Castle & castle, const bool updateFocus, const bool renderBackgroundDialog )
 {
     Kingdom & kingdom = world.GetKingdom( Settings::Get().CurrentColor() );

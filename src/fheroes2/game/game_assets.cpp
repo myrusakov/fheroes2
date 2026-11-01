@@ -808,6 +808,70 @@ namespace
         case ICN::BUTTON_SMALL_NO_EVIL:
             copyOriginalButton( id, ICN::SYSTEME, 7, 8 );
             return true;
+        case ICN::BUTTON_GOOD_FONT_RELEASED:
+        case ICN::BUTTON_GOOD_FONT_PRESSED:
+        case ICN::BUTTON_EVIL_FONT_RELEASED:
+        case ICN::BUTTON_EVIL_FONT_PRESSED:
+            fheroes2::generateButtonAlphabet( fheroes2::SupportedLanguage::English, _icnVsSprite );
+            return true;
+        case ICN::EMPTY_GOOD_BUTTON:
+        case ICN::EMPTY_EVIL_BUTTON: {
+            const bool isGoodInterface = id == ICN::EMPTY_GOOD_BUTTON;
+            const int32_t originalId = isGoodInterface ? ICN::SYSTEM : ICN::SYSTEME;
+            loadICN( originalId );
+            if ( _icnVsSprite[originalId].size() < 13 ) {
+                return false;
+            }
+
+            _icnVsSprite[id].resize( 2 );
+            fheroes2::Sprite & released = _icnVsSprite[id][0];
+            fheroes2::Sprite & pressed = _icnVsSprite[id][1];
+            released = _icnVsSprite[originalId][11];
+            Fill( released, 8, 7, 1, 1, getButtonFillingColor( true, isGoodInterface ) );
+
+            const fheroes2::Sprite & originalPressed = _icnVsSprite[originalId][12];
+            if ( originalPressed.width() > 2 && originalPressed.height() > 2 ) {
+                pressed.resize( originalPressed.width(), originalPressed.height() );
+                Copy( released, 0, 0, pressed, 0, 0, 1, released.height() );
+                Copy( originalPressed, 0, 0, pressed, 1, 0, originalPressed.width() - 1, originalPressed.height() );
+
+                FillTransform( pressed, 1, 0, pressed.width() - 1, 1, 1 );
+                FillTransform( pressed, pressed.width() - 1, 1, 1, pressed.height() - 1, 1 );
+                FillTransform( pressed, 1, 1, 2, 1, 1 );
+                FillTransform( pressed, 1, 2, 1, 1, 1 );
+                FillTransform( pressed, pressed.width() - 3, 1, 2, 1, 1 );
+                FillTransform( pressed, pressed.width() - 2, 2, 1, 1, 1 );
+                FillTransform( pressed, pressed.width() - 4, pressed.height() - 1, 3, 1, 1 );
+                FillTransform( pressed, pressed.width() - 3, pressed.height() - 2, 2, 1, 1 );
+                FillTransform( pressed, pressed.width() - 2, pressed.height() - 3, 1, 1, 1 );
+            }
+
+            Fill( pressed, 90, 5, 1, 1, getButtonFillingColor( false, isGoodInterface ) );
+            return true;
+        }
+        case ICN::STONEBAK_EVIL: {
+            Assets::getImage( ICN::STONEBAK, 0 );
+            _icnVsSprite[id] = _icnVsSprite[ICN::STONEBAK];
+            if ( !_icnVsSprite[id].empty() ) {
+                const fheroes2::Rect roi( 0, 0, _icnVsSprite[id][0].width(), _icnVsSprite[id][0].height() );
+                convertToEvilInterface( _icnVsSprite[id][0], roi );
+            }
+            return true;
+        }
+        case ICN::BUTTONS_FILE_DIALOG_GOOD:
+        case ICN::BUTTONS_FILE_DIALOG_EVIL: {
+            const bool isEvilInterface = id == ICN::BUTTONS_FILE_DIALOG_EVIL;
+            const fheroes2::FontType buttonFontType = fheroes2::FontType::buttonReleasedWhite();
+            fheroes2::makeSymmetricBackgroundSprites( _icnVsSprite[id],
+                                                      { fheroes2::getSupportedText( gettext_noop( "NEW\nGAME" ), buttonFontType ),
+                                                        fheroes2::getSupportedText( gettext_noop( "LOAD\nGAME" ), buttonFontType ),
+                                                        fheroes2::getSupportedText( gettext_noop( "RESTART\nGAME" ), buttonFontType ),
+                                                        fheroes2::getSupportedText( gettext_noop( "SAVE\nGAME" ), buttonFontType ),
+                                                        fheroes2::getSupportedText( gettext_noop( "QUICK\nSAVE" ), buttonFontType ),
+                                                        fheroes2::getSupportedText( gettext_noop( "QUIT" ), buttonFontType ) },
+                                                      isEvilInterface, 80 );
+            return true;
+        }
         case ICN::BUTTON_MAPSIZE_SMALL:
             copyOriginalButton( id, ICN::REQUESTS, 9, 10 );
             return true;

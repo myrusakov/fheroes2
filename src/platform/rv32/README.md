@@ -33,10 +33,10 @@ castle-siege battles. These use the original battlefield, AI commands, ranged
 attack, castle towers and hero catapult, and preserve the final siege frame for
 visual regression checks. Manual battles use the same `Battle::Interface`
 event loop for movement, melee and ranged attacks, spells, skip, auto-combat,
-retreat and surrender. The desktop first-run default enables automatic battle
-resolution, so the RV32 entry point explicitly disables it until persistent
-configuration is available. RV32 starts with battle speed 10 to reduce animation
-delays on the interpreted target, and the in-game setting can still lower it. The End
+retreat and surrender. When no persistent configuration exists, the RV32
+entry point disables the desktop automatic-battle default and starts with
+battle speed 10 to reduce animation delays on the interpreted target. These
+values subsequently come from `fheroes2.cfg`. The End
 Turn button also runs the complete original strategic AI planner for every
 active computer kingdom. After the AI players finish,
 `World::NewDay()` applies the normal daily, weekly and monthly world updates,
@@ -67,11 +67,13 @@ presented once at its final position instead of redrawing the full viewport
 after every tile. System Options can lower the speed for comparison.
 
 The port currently omits audio output, first-run dialogs and editor paths whose
-platform dependencies are not ported yet. Save/load data remain disabled. File
-Options is present, but saving is intentionally reported as unavailable rather
-than writing an incomplete save. System-option changes apply to the current
-run; they are not written to `fheroes2.cfg` while the RV32 FAT32 layer is
-read-only. Other game types remain visible but disabled.
+platform dependencies are not ported yet. FAT32 and Newlib writes now persist
+`/fheroes2.cfg` and the original game serializer's world/settings/game-over
+payload. The RV32 save stream is deliberately uncompressed to avoid spending
+guest instructions and ROM on zlib. The Save button uses the fixed 8.3 slot
+`/files/save/RV32SAVE.sav`, Quick Save uses `QUICKSAV.sav`, and Load reads the
+fixed slot. The emulator must be started with `--disk-writeback` to retain
+these changes after it exits. Other game types remain visible but disabled.
 
 Original ICN resources and the small set of RV32-side derivatives required by
 the connected screens are enabled at this stage. This includes the extra

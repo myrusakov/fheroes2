@@ -9,6 +9,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdint>
 #include <vector>
 
@@ -16,6 +17,8 @@
 #include "army.h"
 #include "battle_arena.h"
 #include "battle_army.h"
+#include "campaign_data.h"
+#include "campaign_savedata.h"
 #include "castle.h"
 #include "cursor.h"
 #include "filesystem.h"
@@ -587,6 +590,36 @@ namespace
             writeToConsole( "fheroes2 Price of Loyalty scenario loaded and rendered\n" );
         }
 
+        if ( Game::isSuccessionWarsCampaignPresent() ) {
+            const auto & campaign = Campaign::CampaignData::getCampaignData( Campaign::ROLAND_CAMPAIGN );
+            Maps::FileInfo openingMap = campaign.getAllScenarios().front().loadMap();
+            if ( openingMap.filename.empty() ) {
+                return fail( "campaign opening scenario lookup" );
+            }
+            settings.SetGameType( Game::TYPE_CAMPAIGN );
+            settings.setCurrentMapInfo( openingMap );
+            settings.GetPlayers().SetStartGame();
+            auto & campaignSave = Campaign::CampaignSaveData::Get();
+            campaignSave.reset();
+            campaignSave.setCurrentScenarioInfo( { Campaign::ROLAND_CAMPAIGN, 0 } );
+            if ( !world.LoadMapMP2( openingMap.filename, true ) ) {
+                return fail( "campaign opening scenario load" );
+            }
+            world.NewDay();
+
+            // Exercise the same completion path the game calls after victory.
+            if ( Game::CompleteCampaignScenario( false ) != fheroes2::GameMode::SELECT_CAMPAIGN_SCENARIO ) {
+                return fail( "campaign advances after victory" );
+            }
+            const auto nextScenario = campaignSave.getCurrentScenarioInfoId();
+            if ( nextScenario.scenarioId != 1 || Game::Load( "/files/save/COMPLETE.svc" ) != fheroes2::GameMode::COMPLETE_CAMPAIGN_SCENARIO_FROM_LOAD_FILE
+                 || Game::CompleteCampaignScenario( true ) != fheroes2::GameMode::SELECT_CAMPAIGN_SCENARIO
+                 || campaignSave.getCurrentScenarioInfoId() != nextScenario ) {
+                return fail( "campaign progress save and reload" );
+            }
+            writeToConsole( "fheroes2 campaign advanced and restored progress\n" );
+        }
+
         return 0;
     }
 #endif
@@ -602,7 +635,7 @@ int main()
 
     Settings & settings = Settings::Get();
     settings.SetProgramPath( "/fheroes2" );
-    const bool configurationLoaded = settings.Read( "/fheroes2.cfg" );
+    const bool configurationLoaded = System::IsFile( "/fheroes2.cfg" ) && settings.Read( "/fheroes2.cfg" );
     if ( configurationLoaded ) {
         writeToConsole( "fheroes2 RV32 configuration loaded\n" );
     }
@@ -642,7 +675,12 @@ int main()
         settings.SetBattleSpeed( 10 );
         settings.setBattleAutoResolve( false );
     }
+    if ( settings.isFirstGameRun() ) {
+        settings.resetFirstGameRun();
+        settings.Save( Settings::configFileName );
+    }
     Game::initAnimateDelays();
+    Game::SetUpdateSoundsOnFocusUpdate( true );
 
 #if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
     return runWorldLoadTest();
@@ -658,11 +696,24 @@ int main()
         else if ( result == fheroes2::GameMode::NEW_GAME ) {
             result = Game::NewGame( false );
         }
-        else if ( result == fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER ) {
-            result = Game::SelectScenario( 1 );
+        else if ( result >= fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER && result <= fheroes2::GameMode::SELECT_SCENARIO_SIX_HUMAN_PLAYERS ) {
+            const auto playerCount = static_cast<uint8_t>( 1 + static_cast<int>( result ) - static_cast<int>( fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER ) );
+            result = Game::SelectScenario( playerCount );
         }
         else if ( result == fheroes2::GameMode::NEW_STANDARD ) {
             result = Game::NewStandard();
+        }
+        else if ( result == fheroes2::GameMode::NEW_SUCCESSION_WARS_CAMPAIGN ) {
+            result = Game::NewSuccessionWarsCampaign();
+        }
+        else if ( result == fheroes2::GameMode::NEW_PRICE_OF_LOYALTY_CAMPAIGN ) {
+            result = Game::NewPriceOfLoyaltyCampaign();
+        }
+        else if ( result == fheroes2::GameMode::SELECT_CAMPAIGN_SCENARIO ) {
+            result = Game::SelectCampaignScenario( fheroes2::GameMode::MAIN_MENU, false );
+        }
+        else if ( result == fheroes2::GameMode::COMPLETE_CAMPAIGN_SCENARIO || result == fheroes2::GameMode::COMPLETE_CAMPAIGN_SCENARIO_FROM_LOAD_FILE ) {
+            result = Game::CompleteCampaignScenario( result == fheroes2::GameMode::COMPLETE_CAMPAIGN_SCENARIO_FROM_LOAD_FILE );
         }
         else if ( result == fheroes2::GameMode::CREDITS ) {
             Game::ShowCredits( true );
@@ -675,25 +726,21 @@ int main()
                 writeToConsole( "fheroes2 RV32 High Scores closed\n" );
             }
         }
+        else if ( result == fheroes2::GameMode::NEW_BATTLE_ONLY ) {
+            result = Game::NewBattleOnly();
+        }
         else if ( result == fheroes2::GameMode::START_BATTLE_ONLY_MODE ) {
             result = Game::StartBattleOnly();
         }
         else if ( result == fheroes2::GameMode::START_GAME ) {
             writeToConsole( "Selected MP2 world loaded\n" );
+            if ( settings.isCampaignGameType() ) {
+                std::printf( "RV32 campaign map %s\n", System::GetFileName( settings.getCurrentMapInfo().filename ).c_str() );
+            }
             result = Game::StartGame();
         }
         else if ( result == fheroes2::GameMode::LOAD_GAME ) {
-            settings.SetGameType( Game::TYPE_STANDARD );
-            const std::string path = Dialog::SelectFileLoad();
-            result = path.empty() ? fheroes2::GameMode::MAIN_MENU : Game::Load( path );
-            if ( result == fheroes2::GameMode::CANCEL ) {
-                result = fheroes2::GameMode::MAIN_MENU;
-            }
-            else if ( result == fheroes2::GameMode::START_GAME ) {
-                writeToConsole( "fheroes2 RV32 loaded save " );
-                writeToConsole( path.c_str() );
-                writeToConsole( "\n" );
-            }
+            result = Game::LoadGame();
         }
         else {
             break;

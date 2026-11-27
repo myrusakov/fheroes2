@@ -150,6 +150,7 @@ namespace Interface
         // prepares the next human day. The initial day passes false because
         // no player has completed a turn yet.
         fheroes2::GameMode processRV32EndTurn( const bool processAI = true );
+        fheroes2::GameMode startRV32SinglePlayerGame();
 #endif
 
         void mouseCursorAreaClickLeft( const int32_t tileIndex ) override;

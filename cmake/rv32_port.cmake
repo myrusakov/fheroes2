@@ -207,6 +207,9 @@ set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_GAME_ROOT}/game/game_credits.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/game_highscores.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/game/highscores.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/game_campaign.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/gui/ui_campaign.cpp"
+    "${FHEROES2_RV32_SOURCE_ROOT}/platform/rv32/audio.cpp"
 )
 
 file( GLOB FHEROES2_RV32_GAME_INCLUDE_CANDIDATES LIST_DIRECTORIES true "${FHEROES2_RV32_GAME_ROOT}/*" )

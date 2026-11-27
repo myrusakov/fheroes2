@@ -780,6 +780,7 @@ namespace
 
     void playPreviousScenarioVideo()
     {
+#if !defined( FHEROES2_PLATFORM_RV32 )
         const Campaign::CampaignSaveData & saveData = Campaign::CampaignSaveData::Get();
         if ( saveData.isStarting() ) {
             return;
@@ -802,10 +803,12 @@ namespace
 
             AudioManager::ResetAudio();
         }
+#endif
     }
 
     void playCurrentScenarioVideo()
     {
+#if !defined( FHEROES2_PLATFORM_RV32 )
         const Campaign::CampaignSaveData & saveData = Campaign::CampaignSaveData::Get();
 
         const Campaign::ScenarioInfoId & currentScenarioInfoId = saveData.getCurrentScenarioInfoId();
@@ -825,6 +828,7 @@ namespace
 
             AudioManager::ResetAudio();
         }
+#endif
     }
 
     int getCampaignButtonId( const int campaignId )
@@ -1264,12 +1268,16 @@ fheroes2::GameMode Game::CompleteCampaignScenario( const bool isLoadingSaveFile 
         StringReplace( textBody, "%{rating}", fheroes2::HighScoreDataContainer::getMonsterByDay( score ).GetName() );
         ratingText.add( { textBody, fheroes2::FontType::normalWhite() } );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        fheroes2::showMessage( fheroes2::Text{}, ratingText, Dialog::OK );
+#else
         // Show results from the 5th second until end (forever) and set maximum width to 140 to fit the black area.
         // Set subtitles top-center position (475,110) to render results over the black rectangle of burned picture in WIN.SMK video.
         Video::Subtitle ratingSubtitle( ratingText, 5000, UINT32_MAX, { 475, 110 }, 140 );
 
         AudioManager::ResetAudio();
         Video::ShowVideo( { { "WIN.SMK", Video::VideoControl::PLAY_CUTSCENE_WAIT } }, { std::move( ratingSubtitle ) }, true );
+#endif
 
         // fheroes2::PlayMusic is run here in order to start playing before displaying the high score.
         AudioManager::PlayMusicAsync( MUS::VICTORY, Music::PlaybackMode::REWIND_AND_PLAY_INFINITE );
@@ -1357,6 +1365,9 @@ fheroes2::GameMode Game::SelectCampaignScenario( const fheroes2::GameMode prevMo
     const int32_t buttonOffsetY = top.y + 431;
 
     fheroes2::Button buttonViewIntro( viewIntroPlacement, buttonOffsetY, buttonIconID, 0, 1 );
+#if defined( FHEROES2_PLATFORM_RV32 )
+    buttonViewIntro.disable();
+#endif
     fheroes2::Button buttonRestart( okRestartPlacement, buttonOffsetY, buttonIconID, 2, 3 );
     fheroes2::Button buttonOk( okRestartPlacement, buttonOffsetY, buttonIconID, 4, 5 );
     fheroes2::Button buttonCancel( cancelPlacement, buttonOffsetY, buttonIconID, 6, 7 );
@@ -1570,7 +1581,7 @@ fheroes2::GameMode Game::SelectCampaignScenario( const fheroes2::GameMode prevMo
             fheroes2::showStandardTextMessage( _( "Okay" ), _( "Start the selected scenario." ), Dialog::ZERO );
             updateDisplay = true;
         }
-        else if ( le.isMouseRightButtonPressedInArea( buttonViewIntro.area() ) ) {
+        else if ( buttonViewIntro.isEnabled() && le.isMouseRightButtonPressedInArea( buttonViewIntro.area() ) ) {
             fheroes2::showStandardTextMessage( _( "View Intro" ), _( "View the intro video for the current state of the campaign." ), Dialog::ZERO );
             updateDisplay = true;
         }
@@ -1672,7 +1683,7 @@ fheroes2::GameMode Game::SelectCampaignScenario( const fheroes2::GameMode prevMo
 
             return fheroes2::GameMode::START_GAME;
         }
-        else if ( le.MouseClickLeft( buttonViewIntro.area() ) || HotKeyPressEvent( HotKeyEvent::CAMPAIGN_VIEW_INTRO ) ) {
+        else if ( buttonViewIntro.isEnabled() && ( le.MouseClickLeft( buttonViewIntro.area() ) || HotKeyPressEvent( HotKeyEvent::CAMPAIGN_VIEW_INTRO ) ) ) {
             AudioManager::ResetAudio();
             fheroes2::ImageRestorer restorer( display, top.x, top.y, backgroundImage.width(), backgroundImage.height() );
 

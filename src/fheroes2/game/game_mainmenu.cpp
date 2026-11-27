@@ -248,13 +248,11 @@ fheroes2::GameMode Game::MainMenu( const bool isFirstGameRun )
 {
 #if defined( FHEROES2_PLATFORM_RV32 )
     (void)isFirstGameRun;
-#else
+#endif
     // Stop all sounds, but not the music
     AudioManager::stopSounds();
 
     AudioManager::PlayMusicAsync( MUS::MAINMENU, Music::PlaybackMode::RESUME_AND_PLAY_INFINITE );
-#endif
-
     Settings & conf = Settings::Get();
 
     conf.SetGameType( TYPE_MENU );

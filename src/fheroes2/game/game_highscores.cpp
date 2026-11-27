@@ -376,14 +376,10 @@ namespace
         fheroes2::Button buttonExit( top.x + back.width() - 36, top.y + 315,
                                      isEvilInterface ? ICN::BUTTON_HSCORES_VERTICAL_EXIT_EVIL : ICN::BUTTON_HSCORES_VERTICAL_EXIT_GOOD, 0, 1 );
 
-#if defined( FHEROES2_PLATFORM_RV32 )
-        buttonOtherHighScore.disable();
-#else
         if ( !Game::isSuccessionWarsCampaignPresent() ) {
             // Disable the game mode switch button if The Succession Wars campaign files are not present.
             buttonOtherHighScore.disable();
         }
-#endif
 
         buttonOtherHighScore.draw();
         buttonExit.draw();

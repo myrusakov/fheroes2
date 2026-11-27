@@ -297,7 +297,6 @@ void Game::DialogPlayers( const PlayerColor color, std::string title, std::strin
     fheroes2::showStandardTextMessage( std::move( title ), std::move( message ), Dialog::OK, { &imageUI } );
 }
 
-#if !defined( FHEROES2_PLATFORM_RV32 )
 void Game::OpenCastleDialog( Castle & castle, bool updateFocus /* = true */, const bool renderBackgroundDialog /* = true */ )
 {
     // setup cursor
@@ -310,6 +309,12 @@ void Game::OpenCastleDialog( Castle & castle, bool updateFocus /* = true */, con
     Kingdom & myKingdom = world.GetKingdom( conf.CurrentColor() );
     const VecCastles & myCastles = myKingdom.GetCastles();
     VecCastles::const_iterator it = std::find( myCastles.begin(), myCastles.end(), &castle );
+
+#if defined( FHEROES2_PLATFORM_RV32 )
+    if ( it == myCastles.end() ) {
+        return;
+    }
+#endif
 
     const size_t heroCountBefore = myKingdom.GetHeroes().size();
 
@@ -486,7 +491,6 @@ void Game::OpenHeroesDialog( Heroes & hero, bool updateFocus, const bool renderB
         }
     }
 }
-#endif
 
 int Interface::AdventureMap::GetCursorFocusCastle( const Castle & castle, const Maps::Tile & tile )
 {
@@ -848,11 +852,11 @@ fheroes2::GameMode Interface::AdventureMap::processRV32EndTurn( const bool proce
 }
 #endif
 
-fheroes2::GameMode Interface::AdventureMap::StartGame()
+#if defined( FHEROES2_PLATFORM_RV32 )
+fheroes2::GameMode Interface::AdventureMap::startRV32SinglePlayerGame()
 {
     Settings & conf = Settings::Get();
 
-#if defined( FHEROES2_PLATFORM_RV32 )
     conf.SetCurrentColor( static_cast<PlayerColor>( Players::HumanColors() ) );
 
     // A freshly loaded MP2 map starts at day zero. The regular desktop turn
@@ -1110,12 +1114,24 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
     }
 
     return fheroes2::GameMode::QUIT_GAME;
-#else
+}
+#endif
 
+fheroes2::GameMode Interface::AdventureMap::StartGame()
+{
+    Settings & conf = Settings::Get();
+    const bool isHotSeatGame = conf.IsGameType( Game::TYPE_HOTSEAT );
+#if defined( FHEROES2_PLATFORM_RV32 )
+    if ( !isHotSeatGame ) {
+        return startRV32SinglePlayerGame();
+    }
+    constexpr bool isAutoPlaytest = false;
+    constexpr bool isAutoPlaytestAnimationEnabled = false;
+#else
     const bool isAutoPlaytest{ conf.IsGameType( Game::TYPE_AUTO_PLAYTEST ) };
     const bool isAutoPlaytestAnimationEnabled{ fheroes2::AutoPlaytest::instance().isAnimationEnabled() };
+#endif
 
-    const bool isHotSeatGame = conf.IsGameType( Game::TYPE_HOTSEAT );
     if ( !isHotSeatGame ) {
         // It is not a Hot Seat (multiplayer) game so we set current color to the only human player.
         conf.SetCurrentColor( static_cast<PlayerColor>( Players::HumanColors() ) );
@@ -1178,6 +1194,7 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             break;
         }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         if ( isAutoPlaytest ) {
             auto & autoPlaytest = fheroes2::AutoPlaytest::instance();
             if ( static_cast<int32_t>( world.CountDay() ) > autoPlaytest.getMaxDaysInPlaythrough() ) {
@@ -1188,6 +1205,7 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
 
             Game::SetUpdateSoundsOnFocusUpdate( autoPlaytest.areEnvironmentSoundsEnabled() );
         }
+#endif
 
         res = fheroes2::GameMode::END_TURN;
 
@@ -1249,6 +1267,9 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
                         const AudioManager::MusicRestorer musicRestorer;
 
                         AudioManager::PlayMusic( MUS::NEW_MONTH, Music::PlaybackMode::PLAY_ONCE );
+#if defined( FHEROES2_PLATFORM_RV32 )
+                        std::printf( "RV32 Hot Seat player %s, day %u\n", Color::String( playerColor ).c_str(), world.CountDay() );
+#endif
 
                         Game::DialogPlayers( playerColor, "", _( "%{color} player's turn." ) );
                     }
@@ -1379,7 +1400,6 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
     }
 
     return res;
-#endif
 }
 
 fheroes2::GameMode Interface::AdventureMap::HumanTurn( const bool isLoadedFromSave )

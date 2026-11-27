@@ -39,6 +39,7 @@
 #include "campaign_scenariodata.h"
 #include "cursor.h"
 #include "dialog.h"
+#include "dialog_audio.h"
 #include "dialog_game_settings.h"
 #include "game_assets.h"
 #include "game_delays.h"
@@ -147,17 +148,48 @@ namespace
                                               "Please make sure that all necessary files are present in the system." ),
                                            Dialog::OK );
     }
+#else
+    fheroes2::GameMode selectStaticCampaign( const std::vector<int> & campaignIds, const std::vector<Game::HotKeyEvent> & hotkeys )
+    {
+        const CursorRestorer cursorRestorer( true, Cursor::POINTER );
+        std::vector<const char *> labels;
+        for ( const int id : campaignIds ) {
+            labels.push_back( Campaign::getCampaignName( id ) );
+        }
+        labels.push_back( _( "Cancel" ) );
+
+        fheroes2::ButtonGroup buttons( labels );
+        fheroes2::StandardWindow window( buttons, true, 0 );
+        window.renderSymmetricButtons( buttons, 0, true );
+        window.render();
+
+        LocalEvent & events = LocalEvent::Get();
+        while ( events.HandleEvents() ) {
+            buttons.drawOnState( events );
+            if ( Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_CANCEL ) || events.MouseClickLeft( buttons.button( campaignIds.size() ).area() ) ) {
+                return fheroes2::GameMode::NEW_GAME;
+            }
+            for ( size_t i = 0; i < campaignIds.size(); ++i ) {
+                if ( events.MouseClickLeft( buttons.button( i ).area() ) || Game::HotKeyPressEvent( hotkeys[i] ) ) {
+                    Settings::Get().SetGameType( Game::TYPE_CAMPAIGN );
+                    Campaign::CampaignSaveData & save = Campaign::CampaignSaveData::Get();
+                    save.reset();
+                    save.setCurrentScenarioInfo( { campaignIds[i], 0 } );
+                    return fheroes2::GameMode::SELECT_CAMPAIGN_SCENARIO;
+                }
+            }
+        }
+        return fheroes2::GameMode::QUIT_GAME;
+    }
 #endif
 }
 
 fheroes2::GameMode Game::NewStandard()
 {
     Settings & conf = Settings::Get();
-#if !defined( FHEROES2_PLATFORM_RV32 )
     if ( conf.isCampaignGameType() ) {
         conf.setCurrentMapInfo( {} );
     }
-#endif
     conf.SetGameType( Game::TYPE_STANDARD );
     return fheroes2::GameMode::SELECT_SCENARIO_ONE_HUMAN_PLAYER;
 }
@@ -419,12 +451,27 @@ fheroes2::GameMode Game::NewPriceOfLoyaltyCampaign()
 
     return gameChoice;
 }
+#else
+fheroes2::GameMode Game::NewSuccessionWarsCampaign()
+{
+    return selectStaticCampaign( { Campaign::ROLAND_CAMPAIGN, Campaign::ARCHIBALD_CAMPAIGN }, { HotKeyEvent::CAMPAIGN_ROLAND, HotKeyEvent::CAMPAIGN_ARCHIBALD } );
+}
+
+fheroes2::GameMode Game::NewPriceOfLoyaltyCampaign()
+{
+    return selectStaticCampaign(
+        { Campaign::PRICE_OF_LOYALTY_CAMPAIGN, Campaign::DESCENDANTS_CAMPAIGN, Campaign::WIZARDS_ISLE_CAMPAIGN, Campaign::VOYAGE_HOME_CAMPAIGN },
+        { HotKeyEvent::CAMPAIGN_PRICE_OF_LOYALTY, HotKeyEvent::CAMPAIGN_DESCENDANTS, HotKeyEvent::CAMPAIGN_WIZARDS_ISLE, HotKeyEvent::CAMPAIGN_VOYAGE_HOME } );
+}
 #endif
 
 fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 {
 #if !defined( FHEROES2_PLATFORM_RV32 )
     outputNewMenuInTextSupportMode();
+#else
+    (void)isProbablyDemoVersion;
+#endif
 
     // Stop all sounds, but not the music
     AudioManager::stopSounds();
@@ -433,9 +480,6 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 
     // Reset last save name
     Game::SetLastSaveName( "" );
-#else
-    (void)isProbablyDemoVersion;
-#endif
 
     // Setup cursor
     const CursorRestorer cursorRestorer( true, Cursor::POINTER );
@@ -444,29 +488,18 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 
     // Setup dialog from buttons.
     const int menuButtonsIcnIndex = Settings::Get().isEvilInterfaceEnabled() ? ICN::BUTTONS_NEW_GAME_MENU_EVIL : ICN::BUTTONS_NEW_GAME_MENU_GOOD;
-#if defined( FHEROES2_PLATFORM_RV32 )
-    constexpr int32_t mainModeButtonCount = 4;
-#else
     constexpr int32_t mainModeButtonCount = 5;
-#endif
     fheroes2::ButtonGroup mainModeButtons;
     // Only add the buttons needed for the initial state of the dialog.
     for ( int32_t i = 0; i < mainModeButtonCount; ++i ) {
         mainModeButtons.createButton( 0, 0, menuButtonsIcnIndex, i * 2, i * 2 + 1, i );
     }
 
-#if defined( FHEROES2_PLATFORM_RV32 )
-    mainModeButtons.button( 1 ).disable();
-    mainModeButtons.button( 2 ).disable();
-#endif
-
     const fheroes2::ButtonBase & buttonStandardGame = mainModeButtons.button( 0 );
     const fheroes2::ButtonBase & buttonBattleGame = mainModeButtons.button( 3 );
-#if !defined( FHEROES2_PLATFORM_RV32 )
     fheroes2::ButtonBase & buttonCampaignGame = mainModeButtons.button( 1 );
     const fheroes2::ButtonBase & buttonMultiGame = mainModeButtons.button( 2 );
     const fheroes2::ButtonBase & buttonSettings = mainModeButtons.button( 4 );
-#endif
 
     // Generate dialog background with extra space added for the cancel button.
     const int32_t spaceBetweenButtons = 10;
@@ -477,14 +510,12 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 
     // We don't need to restore the cancel button area because every state of the dialog has this button.
     fheroes2::Display & display = fheroes2::Display::instance();
-#if !defined( FHEROES2_PLATFORM_RV32 )
     fheroes2::ImageRestorer emptyDialog( display, background.activeArea().x, background.activeArea().y, background.activeArea().width,
                                          background.activeArea().height - buttonStandardGame.area().height - spaceBetweenButtons * 2 - 2 );
 
     if ( !isSuccessionWarsCampaignPresent() ) {
         buttonCampaignGame.disable();
     }
-#endif
 
     background.renderSymmetricButtons( mainModeButtons, 0, true );
 
@@ -497,7 +528,6 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
     buttonCancel.draw();
     buttonCancel.drawShadow( display );
 
-#if !defined( FHEROES2_PLATFORM_RV32 )
     // Add extra buttons in disabled state.
     fheroes2::Button buttonHotSeat( buttonStandardGame.area().x, buttonStandardGame.area().y, menuButtonsIcnIndex, 12, 13 );
     buttonHotSeat.disable();
@@ -523,7 +553,6 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
         buttonSuccessionWars.setPosition( mainModeButtons.button( 0 ).area().x, mainModeButtons.button( 0 ).area().y );
         buttonPriceOfLoyalty.setPosition( mainModeButtons.button( 1 ).area().x, mainModeButtons.button( 1 ).area().y );
     }
-#endif
 
 #if defined( FHEROES2_PLATFORM_RV32 )
     display.render();
@@ -544,21 +573,6 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 #endif
 
     while ( le.HandleEvents() ) {
-#if defined( FHEROES2_PLATFORM_RV32 )
-        mainModeButtons.drawOnState( le );
-
-        if ( le.isKeyPressed( fheroes2::Key::KEY_S ) || le.MouseClickLeft( buttonStandardGame.area() ) ) {
-            return fheroes2::GameMode::NEW_STANDARD;
-        }
-        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_BATTLEONLY ) || le.MouseClickLeft( buttonBattleGame.area() ) ) {
-            return NewBattleOnly();
-        }
-
-        buttonCancel.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonCancel.area() ) );
-        if ( le.isKeyPressed( fheroes2::Key::KEY_ESCAPE ) || le.MouseClickLeft( buttonCancel.area() ) ) {
-            return fheroes2::GameMode::MAIN_MENU;
-        }
-#else
         if ( buttonStandardGame.isEnabled() ) {
             mainModeButtons.drawOnState( le );
 
@@ -578,13 +592,22 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
                 buttonSuccessionWars.drawShadow( display );
                 buttonPriceOfLoyalty.drawShadow( display );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 outputNewCampaignSelectionInTextSupportMode();
+#endif
 
                 display.render( emptyDialog.rect() );
             }
             if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_SETTINGS ) || le.MouseClickLeft( buttonSettings.area() ) ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+                if ( Dialog::openAudioSettingsDialog( false ) ) {
+                    Settings::Get().Save( Settings::configFileName );
+                }
+                return fheroes2::GameMode::NEW_GAME;
+#else
                 fheroes2::openGameSettings();
                 return fheroes2::GameMode::MAIN_MENU;
+#endif
             }
             if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_BATTLEONLY ) || le.MouseClickLeft( buttonBattleGame.area() ) ) {
                 return fheroes2::GameMode::NEW_BATTLE_ONLY;
@@ -612,7 +635,11 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
                 fheroes2::showStandardTextMessage( _( "Battle Only" ), _( "Setup and play a battle without loading any map." ), Dialog::ZERO );
             }
             else if ( le.isMouseRightButtonPressedInArea( buttonSettings.area() ) ) {
+#if defined( FHEROES2_PLATFORM_RV32 )
+                fheroes2::showStandardTextMessage( _( "Game Settings" ), _( "Change music and sound effects volume." ), Dialog::ZERO );
+#else
                 fheroes2::showStandardTextMessage( _( "Game Settings" ), _( "Change language, resolution and settings of the game." ), Dialog::ZERO );
+#endif
             }
         }
         else if ( playerCountButtons.button( 0 ).isEnabled() ) {
@@ -693,7 +720,6 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
         if ( le.isMouseRightButtonPressedInArea( buttonCancel.area() ) ) {
             fheroes2::showStandardTextMessage( _( "Cancel" ), _( "Cancel back to the main menu." ), Dialog::ZERO );
         }
-#endif
     }
 
     return fheroes2::GameMode::QUIT_GAME;

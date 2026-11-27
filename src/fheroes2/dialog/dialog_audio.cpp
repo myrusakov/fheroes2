@@ -76,6 +76,7 @@ namespace
 
         fheroes2::drawOption( rects[1], soundVolumeOption, _( "Effects" ), value, fheroes2::UiOptionTextWidth::TWO_ELEMENTS_ROW );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
         // Music Type.
         const MusicSource musicType = conf.MusicType();
         const fheroes2::Sprite & musicTypeIcon = Assets::getImage( ICN::SPANEL, musicType == MUSIC_EXTERNAL ? 11 : 10 );
@@ -102,6 +103,7 @@ namespace
         }
 
         fheroes2::drawOption( rects[3], interfaceStateIcon, _( "3D Audio" ), value, fheroes2::UiOptionTextWidth::TWO_ELEMENTS_ROW );
+#endif
     }
 }
 
@@ -109,6 +111,9 @@ namespace Dialog
 {
     bool openAudioSettingsDialog( const bool fromAdventureMap )
     {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        (void)fromAdventureMap;
+#endif
         const CursorRestorer cursorRestorer( true, Cursor::POINTER );
 
         fheroes2::Display & display = fheroes2::Display::instance();
@@ -139,8 +144,10 @@ namespace Dialog
 
         const fheroes2::Rect & musicVolumeRoi = roi[0];
         const fheroes2::Rect & soundVolumeRoi = roi[1];
+#if !defined( FHEROES2_PLATFORM_RV32 )
         const fheroes2::Rect & musicTypeRoi = roi[2];
         const fheroes2::Rect & audio3D = roi[3];
+#endif
 
         drawDialog( roi );
 
@@ -206,6 +213,7 @@ namespace Dialog
                 }
             }
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
             if ( le.MouseClickLeft( musicTypeRoi ) ) {
                 int type = conf.MusicType() + 1;
                 // If there's no expansion files we skip this option
@@ -229,6 +237,7 @@ namespace Dialog
 
                 haveSettingsChanged = true;
             }
+#endif
 
             if ( le.isMouseRightButtonPressedInArea( musicVolumeRoi ) ) {
                 fheroes2::showStandardTextMessage( _( "Music" ), _( "Toggle ambient music level." ), 0 );
@@ -237,12 +246,14 @@ namespace Dialog
             else if ( le.isMouseRightButtonPressedInArea( soundVolumeRoi ) ) {
                 fheroes2::showStandardTextMessage( _( "Effects" ), _( "Toggle foreground sounds level." ), 0 );
             }
+#if !defined( FHEROES2_PLATFORM_RV32 )
             else if ( le.isMouseRightButtonPressedInArea( musicTypeRoi ) ) {
                 fheroes2::showStandardTextMessage( _( "Music Type" ), _( "Change the type of music." ), 0 );
             }
             else if ( le.isMouseRightButtonPressedInArea( audio3D ) ) {
                 fheroes2::showStandardTextMessage( _( "3D Audio" ), _( "Toggle the 3D effect of foreground sounds." ), 0 );
             }
+#endif
             else if ( le.isMouseRightButtonPressedInArea( buttonOk.area() ) ) {
                 fheroes2::showStandardTextMessage( _( "Okay" ), _( "Exit this menu." ), 0 );
             }

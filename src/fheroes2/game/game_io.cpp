@@ -485,15 +485,26 @@ std::string Game::GetSaveFileExtension( const int gameType )
 {
     if ( gameType & Game::TYPE_STANDARD )
         return ".sav";
+#if defined( FHEROES2_PLATFORM_RV32 )
+    else if ( gameType & Game::TYPE_CAMPAIGN )
+        return ".svc";
+    else if ( gameType & Game::TYPE_HOTSEAT )
+        return ".svh";
+#else
     else if ( gameType & Game::TYPE_CAMPAIGN )
         return ".savc";
     else if ( gameType & Game::TYPE_HOTSEAT )
         return ".savh";
+#endif
 
     return ".savm";
 }
 
 bool Game::SaveCompletedCampaignScenario()
 {
+#if defined( FHEROES2_PLATFORM_RV32 )
+    return Save( System::concatPath( GetSaveDir(), "COMPLETE" + GetSaveFileExtension() ) );
+#else
     return Save( System::concatPath( GetSaveDir(), GetSaveFileBaseName() ) + "_Complete" + GetSaveFileExtension() );
+#endif
 }

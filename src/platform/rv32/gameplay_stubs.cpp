@@ -9,20 +9,22 @@
  ***************************************************************************/
 
 #include <array>
+#include <cstdio>
 #include <string>
 #include <utility>
 
-#include "audio.h"
-#include "audio_manager.h"
 #include "cursor.h"
 #include "dialog.h"
 #include "dialog_resolution.h"
+#include "game.h"
+#include "game_hotkeys.h"
 #include "game_io.h"
+#include "game_mode.h"
 #include "icn.h"
 #include "localevent.h"
 #include "maps_fileinfo.h"
-#include "mus.h"
 #include "screen.h"
+#include "settings.h"
 #include "system.h"
 #include "translations.h"
 #include "ui_button.h"
@@ -35,62 +37,31 @@ namespace fheroes2
     void interruptAutoPlaytest() {}
 }
 
-int AudioManager::PlaySound( const int )
-{
-    return -1;
-}
-
-void AudioManager::PlayMusicAsync( const int, const Music::PlaybackMode ) {}
-
-void AudioManager::PlaySoundAsync( const int ) {}
-
-AudioManager::MusicRestorer::MusicRestorer()
-    : _music( MUS::UNKNOWN )
-{}
-
-AudioManager::MusicRestorer::~MusicRestorer() = default;
-
-bool AudioManager::isExternalMusicFileAvailable( const int )
-{
-    return false;
-}
-
-void AudioManager::PlayMusic( const int, const Music::PlaybackMode ) {}
-
-void AudioManager::ResetAudio() {}
-
-void AudioManager::PlayCurrentMusic() {}
-
-bool Audio::isValid()
-{
-    return false;
-}
-
-bool Mixer::isPlaying( const int )
-{
-    return false;
-}
-
-void Mixer::setVolume( const int ) {}
-
-bool Music::isPlaying()
-{
-    return false;
-}
-
-void Music::setVolume( const int ) {}
-
 namespace
 {
     constexpr std::array<const char *, 6> saveNames{ "SLOT1", "SLOT2", "SLOT3", "SLOT4", "QUICKSAV", "RV32SAVE" };
     constexpr size_t writableSlotCount = 4;
     constexpr int firstSlotAction = 100;
 
+    std::array<const char *, saveNames.size()> getSlotNames( const int gameType )
+    {
+        auto names = saveNames;
+        if ( gameType & Game::TYPE_CAMPAIGN ) {
+            names.back() = "COMPLETE";
+        }
+        else if ( gameType & Game::TYPE_HOTSEAT ) {
+            names.back() = "AUTOSAVE";
+        }
+        return names;
+    }
+
     std::string selectSaveSlot( const bool saving )
     {
         const CursorRestorer cursor( true, Cursor::POINTER );
         const std::string directory = Game::GetSaveDir();
         const std::string extension = Game::GetSaveFileExtension();
+        const auto modeSaveNames = getSlotNames( Settings::Get().GameType() );
+        const bool isCampaign = Settings::Get().isCampaignGameType();
         const size_t slotCount = saving ? writableSlotCount : saveNames.size();
 
         std::array<std::string, saveNames.size()> paths;
@@ -99,7 +70,7 @@ namespace
         std::array<bool, saveNames.size()> valid{};
         bool anyValid = false;
         for ( size_t i = 0; i < slotCount; ++i ) {
-            paths[i] = System::concatPath( directory, std::string( saveNames[i] ) + extension );
+            paths[i] = System::concatPath( directory, std::string( modeSaveNames[i] ) + extension );
             exists[i] = System::IsFile( paths[i] );
             valid[i] = exists[i] && Game::LoadSAV2FileInfo( paths[i], saveInfo[i] );
             anyValid = anyValid || valid[i];
@@ -126,7 +97,15 @@ namespace
                 label += " " + std::to_string( i + 1 );
             }
             else {
-                label = i == writableSlotCount ? _( "Quick Save" ) : _( "Previous RV32 Save" );
+                if ( i == writableSlotCount ) {
+                    label = _( "Quick Save" );
+                }
+                else if ( isCampaign ) {
+                    label = _( "Campaign Progress" );
+                }
+                else {
+                    label = Settings::Get().IsGameType( Game::TYPE_HOTSEAT ) ? _( "Auto Save" ) : _( "Previous RV32 Save" );
+                }
             }
             fheroes2::ButtonSprite button;
             const int32_t y = 28 + static_cast<int32_t>( i ) * rowHeight;
@@ -178,6 +157,65 @@ std::string Dialog::SelectFileSave()
 std::string Dialog::SelectFileLoad()
 {
     return selectSaveSlot( false );
+}
+
+fheroes2::GameMode Game::LoadGame()
+{
+    constexpr std::array<int, 3> gameTypes{ TYPE_STANDARD, TYPE_CAMPAIGN, TYPE_HOTSEAT };
+    const std::array<const char *, 3> labels{ _( "Standard Game" ), _( "Campaign Game" ), _( "Hot Seat" ) };
+    const std::string directory = GetSaveDir();
+    std::array<bool, gameTypes.size()> hasSave{};
+    for ( size_t i = 0; i < gameTypes.size(); ++i ) {
+        const std::string extension = GetSaveFileExtension( gameTypes[i] );
+        for ( const char * name : getSlotNames( gameTypes[i] ) ) {
+            if ( System::IsFile( System::concatPath( directory, name + extension ) ) ) {
+                hasSave[i] = true;
+                break;
+            }
+        }
+    }
+
+    int gameType = TYPE_STANDARD;
+    if ( hasSave[1] || hasSave[2] ) {
+        const CursorRestorer cursor( true, Cursor::POINTER );
+        fheroes2::ButtonGroup modes( { labels[0], labels[1], labels[2], _( "Cancel" ) } );
+        fheroes2::StandardWindow window( modes, true, 0 );
+        for ( size_t i = 0; i < gameTypes.size(); ++i ) {
+            if ( !hasSave[i] ) {
+                modes.button( i ).disable();
+            }
+        }
+        window.renderSymmetricButtons( modes, 0, true );
+        window.render();
+        gameType = 0;
+        LocalEvent & events = LocalEvent::Get();
+        while ( gameType == 0 && events.HandleEvents() ) {
+            modes.drawOnState( events );
+            if ( HotKeyPressEvent( HotKeyEvent::DEFAULT_CANCEL ) || events.MouseClickLeft( modes.button( gameTypes.size() ).area() ) ) {
+                break;
+            }
+            for ( size_t i = 0; i < gameTypes.size(); ++i ) {
+                if ( hasSave[i] && events.MouseClickLeft( modes.button( i ).area() ) ) {
+                    gameType = gameTypes[i];
+                    break;
+                }
+            }
+        }
+        if ( gameType == 0 ) {
+            return fheroes2::GameMode::MAIN_MENU;
+        }
+    }
+
+    Settings::Get().SetGameType( gameType );
+    const std::string path = Dialog::SelectFileLoad();
+    if ( path.empty() ) {
+        return fheroes2::GameMode::MAIN_MENU;
+    }
+    const auto result = Game::Load( path );
+    if ( result == fheroes2::GameMode::START_GAME ) {
+        std::printf( "fheroes2 RV32 loaded save %s\n", path.c_str() );
+    }
+    return result == fheroes2::GameMode::CANCEL ? fheroes2::GameMode::MAIN_MENU : result;
 }
 
 bool Dialog::SelectResolution()

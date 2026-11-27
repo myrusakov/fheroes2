@@ -17,7 +17,10 @@ screen, including the loaded army, artifacts and skills. The original kingdom
 overview and adventure, file and system option dialogs are linked as well.
 Hero dismissal and switching are handled by the original hero dialog. An
 already focused castle opens the original castle screen and its construction,
-tavern, well and mage-guild modules. Movement
+tavern, well and mage-guild modules. The RV32 world integration test renders
+the construction and hero recruitment dialogs, buys an available building,
+recruits a tavern hero and verifies the resulting resources, kingdom roster
+and castle occupancy. Movement
 updates world tile occupancy, movement points and fog through the original
 `Heroes` implementation. Reaching a map object now enters the original
 `Heroes::Action()` dispatcher. Resource, artifact, skill, morale, luck,

@@ -268,13 +268,72 @@ namespace
         writeUnsignedToConsole( static_cast<uint32_t>( resourceIndex ) );
         writeToConsole( "\n" );
 
-        const VecCastles & castles = hero.GetKingdom().GetCastles();
+        Kingdom & kingdom = hero.GetKingdom();
+        const VecCastles & castles = kingdom.GetCastles();
         if ( castles.empty() || castles.front() == nullptr ) {
             return fail( "castle dialog setup" );
         }
 
-        Game::OpenCastleDialog( *castles.front(), false, true );
+        Castle * castle = nullptr;
+        for ( Castle * candidate : castles ) {
+            if ( candidate != nullptr && candidate->isCastle() && world.GetHero( *candidate ) == nullptr ) {
+                castle = candidate;
+                break;
+            }
+        }
+        if ( castle == nullptr ) {
+            return fail( "empty castle lookup" );
+        }
+
+        Game::OpenCastleDialog( *castle, false, true );
         writeToConsole( "fheroes2 original castle dialog OK\n" );
+
+        // Render the original construction screen before exercising its game
+        // rules. The test-only exit in Castle::_openConstructionDialog() keeps
+        // this headless executable from waiting for host mouse input.
+        castle->OpenDialog( true, false, false, true );
+
+        kingdom.AddFundsResource( Funds( 10000, 10000, 10000, 10000, 10000, 10000, 100000 ) );
+        const uint32_t buildingCandidates[] = { BUILD_TAVERN,      BUILD_MARKETPLACE, BUILD_WELL,        BUILD_STATUE,      BUILD_MAGEGUILD1,  DWELLING_MONSTER1,
+                                                DWELLING_MONSTER2, DWELLING_MONSTER3, DWELLING_MONSTER4, DWELLING_MONSTER5, DWELLING_MONSTER6, BUILD_THIEVESGUILD };
+        uint32_t buildingToBuy = BUILD_NOTHING;
+        for ( const uint32_t candidate : buildingCandidates ) {
+            if ( castle->AllowBuyBuilding( candidate ) ) {
+                buildingToBuy = candidate;
+                break;
+            }
+        }
+
+        if ( buildingToBuy == BUILD_NOTHING ) {
+            return fail( "castle construction candidate" );
+        }
+
+        const Funds fundsBeforeBuilding = kingdom.GetFunds();
+        if ( !castle->BuyBuilding( buildingToBuy ) || !castle->isBuild( buildingToBuy ) || kingdom.GetFunds() == fundsBeforeBuilding ) {
+            return fail( "castle construction" );
+        }
+
+        writeToConsole( "fheroes2 castle construction OK building=" );
+        writeUnsignedToConsole( buildingToBuy );
+        writeToConsole( "\n" );
+
+        Heroes * recruit = kingdom.GetRecruits().GetHero1();
+        if ( recruit == nullptr ) {
+            recruit = kingdom.GetRecruits().GetHero2();
+        }
+        if ( recruit == nullptr || !castle->AllowBuyHero() ) {
+            return fail( "castle hero recruit setup" );
+        }
+
+        castle->DialogBuyHero( recruit );
+        const size_t heroCountBeforeRecruit = kingdom.GetHeroes().size();
+        const Funds fundsBeforeRecruit = kingdom.GetFunds();
+        if ( castle->RecruitHero( recruit ) != recruit || kingdom.GetHeroes().size() != heroCountBeforeRecruit + 1 || world.GetHero( *castle ) != recruit
+             || kingdom.GetFunds() == fundsBeforeRecruit ) {
+            return fail( "castle hero recruit" );
+        }
+
+        writeToConsole( "fheroes2 castle hero recruitment OK\n" );
 
         Game::OpenHeroesDialog( hero, false, true, false );
         writeToConsole( "fheroes2 original hero dialog OK\n" );

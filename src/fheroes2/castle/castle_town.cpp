@@ -137,6 +137,13 @@ int Castle::DialogBuyHero( const Heroes * hero ) const
     buttonGroup.draw();
     display.render();
 
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    // The RV32 integration test renders this complete dialog to validate all
+    // of its assets. It recruits the selected hero directly afterwards
+    // because the headless test has no mouse input source.
+    return Dialog::CANCEL;
+#endif
+
     LocalEvent & le = LocalEvent::Get();
     while ( le.HandleEvents() ) {
         const int result = buttonGroup.processEvents();
@@ -606,6 +613,12 @@ Castle::ConstructionDialogResult Castle::_openConstructionDialog( uint32_t & dwe
     updateStatusBar();
 
     display.render( restorer.rect() );
+
+#if defined( FHEROES2_RV32_WORLD_LOAD_TEST )
+    // The headless RV32 integration test validates the complete construction
+    // screen and exercises the actual building transaction separately.
+    return ConstructionDialogResult::DoNothing;
+#endif
 
     while ( le.HandleEvents() ) {
         buttonExit.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonExit.area() ) );

@@ -751,11 +751,6 @@ MapsFileInfoList Maps::getAllMapFileInfos( const uint8_t humanPlayerCount )
 {
     ListFiles maps = Settings::FindFiles( "maps", ".mp2", false );
 
-#if defined( FHEROES2_PLATFORM_RV32 )
-    MapsFileInfoList validMaps = getValidMaps( maps, humanPlayerCount, true );
-    std::sort( validMaps.begin(), validMaps.end(), Maps::FileInfo::CompareByMapName{} );
-    return validMaps;
-#else
     const bool isPOLSupported = Settings::Get().isPriceOfLoyaltySupported();
 
     if ( isPOLSupported ) {
@@ -764,6 +759,7 @@ MapsFileInfoList Maps::getAllMapFileInfos( const uint8_t humanPlayerCount )
 
     MapsFileInfoList validMaps = getValidMaps( maps, humanPlayerCount, true );
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
     if ( isPOLSupported ) {
         const ListFiles resurrectionMaps = Settings::FindFiles( "maps", ".fh2m", false );
         MapsFileInfoList validResurrectionMaps = getValidMaps( resurrectionMaps, humanPlayerCount, false );
@@ -774,11 +770,11 @@ MapsFileInfoList Maps::getAllMapFileInfos( const uint8_t humanPlayerCount )
             validMaps.emplace_back( std::move( map ) );
         }
     }
+#endif
 
     std::sort( validMaps.begin(), validMaps.end(), Maps::FileInfo::CompareByMapName{} );
 
     return validMaps;
-#endif
 }
 
 MapsFileInfoList Maps::getEditorMapFileInfos()

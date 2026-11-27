@@ -46,6 +46,7 @@
 #include "heroes.h"
 #include "highscores.h"
 #include "kingdom.h"
+#include "maps.h"
 #include "maps_fileinfo.h"
 #include "monster.h"
 #include "mus.h"
@@ -480,6 +481,50 @@ void GameOver::Result::Reset()
     result = GameOver::COND_NONE;
 }
 
+uint32_t Game::getGameOverScoreFactor()
+{
+    uint32_t mapSizeFactor = 0;
+
+    switch ( Settings::Get().getCurrentMapInfo().width ) {
+    case Maps::SMALL:
+        mapSizeFactor = 140;
+        break;
+    case Maps::MEDIUM:
+        mapSizeFactor = 100;
+        break;
+    case Maps::LARGE:
+        mapSizeFactor = 80;
+        break;
+    case Maps::XLARGE:
+        mapSizeFactor = 60;
+        break;
+    default:
+        break;
+    }
+
+    const uint32_t daysFactor = world.CountDay() * mapSizeFactor / 100;
+
+    uint32_t daysScore = 0;
+
+    if ( daysFactor <= 60 ) {
+        daysScore = daysFactor;
+    }
+    else if ( daysFactor <= 120 ) {
+        daysScore = daysFactor / 2 + 30;
+    }
+    else if ( daysFactor <= 360 ) {
+        daysScore = daysFactor / 4 + 60;
+    }
+    else if ( daysFactor <= 600 ) {
+        daysScore = daysFactor / 8 + 105;
+    }
+    else {
+        daysScore = 180;
+    }
+
+    return ( 200 - daysScore );
+}
+
 fheroes2::GameMode GameOver::Result::checkGameOver()
 {
     const Settings & conf = Settings::Get();
@@ -560,16 +605,14 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
                 }
 
                 AudioManager::ResetAudio();
-#if defined( FHEROES2_PLATFORM_RV32 )
-                return fheroes2::GameMode::MAIN_MENU;
-#else
+#if !defined( FHEROES2_PLATFORM_RV32 )
                 Video::ShowVideo( { { "WIN.SMK", Video::VideoControl::PLAY_CUTSCENE_WAIT } }, { standardGameResults() }, true );
+#endif
 
                 // AudioManager::PlayMusic is run here in order to start playing before displaying the high score.
                 AudioManager::PlayMusicAsync( MUS::VICTORY, Music::PlaybackMode::REWIND_AND_PLAY_INFINITE );
 
                 return fheroes2::GameMode::HIGHSCORES_STANDARD;
-#endif
             }
         }
     }
@@ -680,15 +723,13 @@ fheroes2::GameMode GameOver::Result::checkGameOver()
             }
 
             AudioManager::ResetAudio();
-#if defined( FHEROES2_PLATFORM_RV32 )
-            return fheroes2::GameMode::MAIN_MENU;
-#else
+#if !defined( FHEROES2_PLATFORM_RV32 )
             if ( !isAutoPlaytest ) {
                 Video::ShowVideo( { { "WIN.SMK", Video::VideoControl::PLAY_CUTSCENE_WAIT } }, { standardGameResults() }, true );
             }
+#endif
 
             return fheroes2::GameMode::HIGHSCORES_STANDARD;
-#endif
         }
     }
 

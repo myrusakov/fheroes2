@@ -394,50 +394,6 @@ uint32_t Game::GetRating()
     return rating;
 }
 
-uint32_t Game::getGameOverScoreFactor()
-{
-    uint32_t mapSizeFactor = 0;
-
-    switch ( Settings::Get().getCurrentMapInfo().width ) {
-    case Maps::SMALL:
-        mapSizeFactor = 140;
-        break;
-    case Maps::MEDIUM:
-        mapSizeFactor = 100;
-        break;
-    case Maps::LARGE:
-        mapSizeFactor = 80;
-        break;
-    case Maps::XLARGE:
-        mapSizeFactor = 60;
-        break;
-    default:
-        break;
-    }
-
-    const uint32_t daysFactor = world.CountDay() * mapSizeFactor / 100;
-
-    uint32_t daysScore = 0;
-
-    if ( daysFactor <= 60 ) {
-        daysScore = daysFactor;
-    }
-    else if ( daysFactor <= 120 ) {
-        daysScore = daysFactor / 2 + 30;
-    }
-    else if ( daysFactor <= 360 ) {
-        daysScore = daysFactor / 4 + 60;
-    }
-    else if ( daysFactor <= 600 ) {
-        daysScore = daysFactor / 8 + 105;
-    }
-    else {
-        daysScore = 180;
-    }
-
-    return ( 200 - daysScore );
-}
-
 uint32_t Game::GetLostTownDays()
 {
     return GameStatic::GetGameOverLostDays();

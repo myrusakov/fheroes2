@@ -204,6 +204,9 @@ set( FHEROES2_RV32_PORT_SOURCES
     "${FHEROES2_RV32_GAME_ROOT}/world/world_object_uid.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/world/world_pathfinding.cpp"
     "${FHEROES2_RV32_GAME_ROOT}/world/world_regions.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/game_credits.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/game_highscores.cpp"
+    "${FHEROES2_RV32_GAME_ROOT}/game/highscores.cpp"
 )
 
 file( GLOB FHEROES2_RV32_GAME_INCLUDE_CANDIDATES LIST_DIRECTORIES true "${FHEROES2_RV32_GAME_ROOT}/*" )

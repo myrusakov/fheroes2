@@ -27,6 +27,10 @@
 #include <iterator>
 
 #include "campaign_scenariodata.h"
+#if defined( FHEROES2_PLATFORM_RV32 )
+#include "filesystem.h"
+#include "system.h"
+#endif
 #include "game_language.h"
 #include "serialize.h"
 #include "translations.h"
@@ -108,7 +112,11 @@ namespace fheroes2
 {
     uint32_t HighscoreData::generateCompletionTime()
     {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        return 0;
+#else
         return static_cast<uint32_t>( std::time( nullptr ) );
+#endif
     }
 
     void HighscoreData::loadV1( IStreamBase & stream )
@@ -136,12 +144,16 @@ namespace fheroes2
             return false;
         }
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        StreamFile & hdata = fileStream;
+#else
         RWStreamBuf hdata;
         hdata.setBigendian( true );
 
         if ( !Compression::unzipStream( fileStream, hdata ) ) {
             return false;
         }
+#endif
 
         uint32_t magicValue = 0;
 
@@ -205,6 +217,14 @@ namespace fheroes2
         StreamFile fileStream;
         fileStream.setBigendian( true );
 
+#if defined( FHEROES2_PLATFORM_RV32 )
+        const std::string temporaryPath = System::concatPath( System::GetParentDirectory( fileName ), "SCORETMP.hgs" );
+        if ( !fileStream.open( temporaryPath, "wb" ) ) {
+            return false;
+        }
+        fileStream << highscoreFileMagicValueV2 << _highScoresStandard << _highScoresCampaign;
+        return !fileStream.fail() && fileStream.close() && rv32_filesystem_replace( temporaryPath.c_str(), fileName.c_str() ) == 0;
+#else
         if ( !fileStream.open( fileName, "wb" ) ) {
             return false;
         }
@@ -214,6 +234,7 @@ namespace fheroes2
         hdata << highscoreFileMagicValueV2 << _highScoresStandard << _highScoresCampaign;
 
         return !hdata.fail() && Compression::zipStreamBuf( hdata, fileStream );
+#endif
     }
 
     int32_t HighScoreDataContainer::registerScoreStandard( HighscoreData && data )

@@ -45,7 +45,8 @@ active computer kingdom. After the AI players finish,
 `World::NewDay()` applies the normal daily, weekly and monthly world updates,
 restores hero movement, updates kingdom resources and returns control to the
 human player. Original win and loss conditions are checked between turns; the
-RV32 build skips only the desktop result videos. Audio calls cross an
+RV32 build shows victory and defeat dialogs plus the standard high-score
+table. It skips desktop result videos. Audio calls cross an
 intentionally silent RV32 platform boundary. Cosmetic object fade-in/fade-out
 transitions advance directly to their final state on RV32: thirteen full
 adventure-map redraws for one pickup would otherwise cost billions of guest
@@ -73,18 +74,18 @@ The port currently omits audio output, first-run dialogs and editor paths whose
 platform dependencies are not ported yet. FAT32 and Newlib writes now persist
 `/fheroes2.cfg` and the original game serializer's world/settings/game-over
 payload. The RV32 save stream is deliberately uncompressed to avoid spending
-guest instructions and ROM on zlib. The Save button uses the fixed 8.3 slot
-`/files/save/RV32SAVE.sav`, Quick Save uses `QUICKSAV.sav`, and Load reads the
-fixed slot. The emulator must be started with `--disk-writeback` to retain
-these changes after it exits. Other game types remain visible but disabled.
+guest instructions and ROM on zlib. Save offers four 8.3 slots. Quick Save
+uses `QUICKSAV.sav`. Both load menus also recognize the earlier
+`/files/save/RV32SAVE.sav`. The emulator must be started with
+`--disk-writeback` to retain these changes after it exits.
 
-Original ICN resources and the small set of RV32-side derivatives required by
-the connected screens are enabled at this stage. This includes the extra
-adventure movement-button states, neutral monster image/shadow separation and
-real hit areas for the hero dialog's vertical Exit and Dismiss buttons. The
-complete generated and language-dependent asset
-pipeline will be enabled as its remaining dependencies are added to the port
-manifest. The temporary RV32 ICN decoder translation unit is the
-platform-independent decoder from `engine/image_tool.cpp`; it is separate
-because the rest of that desktop file imports and exports images through SDL.
+The Standard Game scenario list includes Price of Loyalty MX2 maps when the
+disk contains the original expansion archive. Battle Only opens the original
+combat setup and battlefield. Credits and the standard high-score table are
+available from the main menu. Campaigns and multiplayer remain disabled.
+
+The RV32 guest uses the shared ICN processing and derived-image generators.
+The build unpacks the project's H2D image archive with Python 3 and embeds
+the pixel data in the guest ELF. Original game archives still come from the
+disk image. The port currently uses English for the interface language.
 

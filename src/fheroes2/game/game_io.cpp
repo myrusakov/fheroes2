@@ -83,10 +83,11 @@ namespace
             : info( fi )
             , gameType( type )
         {
-            time_t rawtime;
-            std::time( &rawtime );
-
-            info.timestamp = static_cast<uint32_t>( rawtime );
+#if defined( FHEROES2_PLATFORM_RV32 )
+            info.timestamp = 0;
+#else
+            info.timestamp = static_cast<uint32_t>( std::time( nullptr ) );
+#endif
             info.worldDay = worldDay;
             info.worldWeek = worldWeek;
             info.worldMonth = worldMonth;
@@ -179,7 +180,9 @@ bool Game::Save( const std::string & filePath, const bool autoSave /* = false */
     if ( fileStream.fail() ) {
         return false;
     }
-    fileStream.close();
+    if ( !fileStream.close() ) {
+        return false;
+    }
     if ( rv32_filesystem_replace( outputPath.c_str(), filePath.c_str() ) != 0 ) {
         DEBUG_LOG( DBG_GAME, DBG_WARN, "Error replacing the file " << filePath )
         return false;
@@ -295,8 +298,14 @@ fheroes2::GameMode Game::Load( const std::string & filePath )
 
 #if defined( FHEROES2_PLATFORM_RV32 )
     const uint32_t rawSize = fileStream.get32();
+    const size_t payloadStart = fileStream.tell();
+    const size_t fileSize = fileStream.size();
+    if ( fileStream.fail() || rawSize < 2 || payloadStart > fileSize || rawSize != fileSize - payloadStart ) {
+        showGenericErrorMessage();
+        return fheroes2::GameMode::CANCEL;
+    }
     const std::vector<uint8_t> rawData = fileStream.getRaw( rawSize );
-    if ( fileStream.fail() || rawData.size() != rawSize ) {
+    if ( fileStream.fail() || rawData.size() != rawSize || rawData[rawSize - 2] != ( saveFileMagicNumber >> 8 ) || rawData.back() != ( saveFileMagicNumber & 0xFF ) ) {
         showGenericErrorMessage();
         return fheroes2::GameMode::CANCEL;
     }

@@ -665,7 +665,7 @@ public:
     size_t tell();
 
     bool open( const std::string & fn, const std::string & mode );
-    void close();
+    bool close();
 
     // If a zero size is specified, then all still unread data is returned
     ROStreamBuf getStreamBuf( const size_t size = 0 );

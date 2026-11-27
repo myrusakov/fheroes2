@@ -27,6 +27,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <ostream>
@@ -229,6 +230,9 @@ fheroes2::GameMode Game::StartBattleOnly()
 
         world.setUniformTerrain( battleOnlySetup.terrainType() );
         battleOnlySetup.StartBattle();
+#if defined( FHEROES2_PLATFORM_RV32 )
+        std::puts( "fheroes2 RV32 Battle Only completed" );
+#endif
         break;
     }
 
@@ -776,6 +780,9 @@ fheroes2::GameMode Interface::AdventureMap::processRV32EndTurn( const bool proce
             kingdom.ActionNewDayResourceUpdate( nullptr );
             kingdom.ActionBeforeTurn();
 
+            // The visible area follows the human alliance during an AI turn.
+            Maps::updateFogDirectionsInArea( { 0, 0 }, { world.w(), world.h() }, hotSeatAIFogColors( player ) );
+
             const fheroes2::GameMode aiResult = AI::Planner::Get().KingdomTurn( kingdom );
             if ( aiResult != fheroes2::GameMode::END_TURN ) {
                 return aiResult;
@@ -942,7 +949,8 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
                     return processRV32EndTurn();
                 }
                 if ( buttonResult == fheroes2::GameMode::LOAD_GAME ) {
-                    const fheroes2::GameMode loadResult = Game::Load( "/files/save/RV32SAVE.sav" );
+                    const std::string path = Dialog::SelectFileLoad();
+                    const fheroes2::GameMode loadResult = path.empty() ? fheroes2::GameMode::CANCEL : Game::Load( path );
                     if ( loadResult == fheroes2::GameMode::CANCEL ) {
                         setRedraw( REDRAW_ALL );
                     }
@@ -952,6 +960,22 @@ fheroes2::GameMode Interface::AdventureMap::StartGame()
             };
 
             fheroes2::GameMode panelResult = fheroes2::GameMode::CANCEL;
+            if ( HotKeyPressEvent( Game::HotKeyEvent::WORLD_END_TURN ) ) {
+                panelResult = processButtonsResult( EventEndTurn() );
+            }
+            else if ( HotKeyPressEvent( Game::HotKeyEvent::WORLD_SAVE_GAME ) ) {
+                EventSaveGame();
+                setRedraw( REDRAW_ALL );
+            }
+            else if ( HotKeyPressEvent( Game::HotKeyEvent::WORLD_QUICK_SAVE ) ) {
+                if ( !Game::QuickSave() ) {
+                    fheroes2::showStandardTextMessage( "", _( "There was an issue during saving." ), Dialog::OK );
+                    setRedraw( REDRAW_ALL );
+                }
+            }
+            if ( panelResult != fheroes2::GameMode::CANCEL ) {
+                return panelResult;
+            }
 
             // A click belongs to the panel where the mouse button was pressed,
             // even if the cursor moves before release. The regular fheroes2

@@ -443,15 +443,10 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
     fheroes2::drawMainMenuScreen();
 
     // Setup dialog from buttons.
-#if defined( FHEROES2_PLATFORM_RV32 )
-    // The original English resources already contain Standard, Campaign,
-    // Multi-Player and Cancel. The desktop-only virtual ICN additionally
-    // generates translated and fheroes2-specific buttons through the font
-    // subsystem, which is not part of the bare-metal port yet.
-    constexpr int menuButtonsIcnIndex = ICN::BTNNEWGM;
-    constexpr int32_t mainModeButtonCount = 3;
-#else
     const int menuButtonsIcnIndex = Settings::Get().isEvilInterfaceEnabled() ? ICN::BUTTONS_NEW_GAME_MENU_EVIL : ICN::BUTTONS_NEW_GAME_MENU_GOOD;
+#if defined( FHEROES2_PLATFORM_RV32 )
+    constexpr int32_t mainModeButtonCount = 4;
+#else
     constexpr int32_t mainModeButtonCount = 5;
 #endif
     fheroes2::ButtonGroup mainModeButtons;
@@ -461,19 +456,15 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
     }
 
 #if defined( FHEROES2_PLATFORM_RV32 )
-    // Standard Game is the first mode connected to the RV32 port. Keep the
-    // original remaining buttons visible, but disabled until their own game
-    // modes and platform dependencies are available.
-    for ( int32_t i = 1; i < mainModeButtonCount; ++i ) {
-        mainModeButtons.button( i ).disable();
-    }
+    mainModeButtons.button( 1 ).disable();
+    mainModeButtons.button( 2 ).disable();
 #endif
 
     const fheroes2::ButtonBase & buttonStandardGame = mainModeButtons.button( 0 );
+    const fheroes2::ButtonBase & buttonBattleGame = mainModeButtons.button( 3 );
 #if !defined( FHEROES2_PLATFORM_RV32 )
     fheroes2::ButtonBase & buttonCampaignGame = mainModeButtons.button( 1 );
     const fheroes2::ButtonBase & buttonMultiGame = mainModeButtons.button( 2 );
-    const fheroes2::ButtonBase & buttonBattleGame = mainModeButtons.button( 3 );
     const fheroes2::ButtonBase & buttonSettings = mainModeButtons.button( 4 );
 #endif
 
@@ -498,13 +489,8 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
     background.renderSymmetricButtons( mainModeButtons, 0, true );
 
     // Add the cancel button at the bottom of the dialog.
-#if defined( FHEROES2_PLATFORM_RV32 )
-    constexpr uint32_t cancelButtonReleasedIndex = 6;
-    constexpr uint32_t cancelButtonPressedIndex = 7;
-#else
     constexpr uint32_t cancelButtonReleasedIndex = 10;
     constexpr uint32_t cancelButtonPressedIndex = 11;
-#endif
     fheroes2::Button buttonCancel( buttonStandardGame.area().x,
                                    background.activeArea().y * 2 + background.activeArea().height - buttonStandardGame.area().y - buttonStandardGame.area().height,
                                    menuButtonsIcnIndex, cancelButtonReleasedIndex, cancelButtonPressedIndex );
@@ -563,6 +549,9 @@ fheroes2::GameMode Game::NewGame( const bool isProbablyDemoVersion )
 
         if ( le.isKeyPressed( fheroes2::Key::KEY_S ) || le.MouseClickLeft( buttonStandardGame.area() ) ) {
             return fheroes2::GameMode::NEW_STANDARD;
+        }
+        if ( HotKeyPressEvent( HotKeyEvent::MAIN_MENU_BATTLEONLY ) || le.MouseClickLeft( buttonBattleGame.area() ) ) {
+            return NewBattleOnly();
         }
 
         buttonCancel.drawOnState( le.isMouseLeftButtonPressedAndHeldInArea( buttonCancel.area() ) );

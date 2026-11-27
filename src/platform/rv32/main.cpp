@@ -21,7 +21,9 @@
 #include "filesystem.h"
 #include "game.h"
 #include "game_assets.h"
+#include "game_credits.h"
 #include "game_delays.h"
+#include "game_hotkeys.h"
 #include "game_interface.h"
 #include "heroes.h"
 #include "icn.h"
@@ -35,6 +37,7 @@
 #include "maps_tiles_helper.h"
 #include "monster.h"
 #include "mp2.h"
+#include "payment.h"
 #include "players.h"
 #include "rand.h"
 #include "resource.h"
@@ -42,6 +45,8 @@
 #include "screen.h"
 #include "settings.h"
 #include "system.h"
+#include "ui_language.h"
+#include "week.h"
 #include "world.h"
 
 namespace
@@ -93,6 +98,11 @@ namespace
             return fail( "in-memory configuration save" );
         }
         const auto mapIterator = std::min_element( maps.begin(), maps.end(), []( const Maps::FileInfo & left, const Maps::FileInfo & right ) {
+            const bool leftBase = left.version == GameVersion::SUCCESSION_WARS;
+            const bool rightBase = right.version == GameVersion::SUCCESSION_WARS;
+            if ( leftBase != rightBase ) {
+                return leftBase;
+            }
             return static_cast<uint32_t>( left.width ) * left.height < static_cast<uint32_t>( right.width ) * right.height;
         } );
         settings.setCurrentMapInfo( *mapIterator );
@@ -176,6 +186,11 @@ namespace
             if ( Assets::getImage( icnId, 0 ).empty() || Assets::getImage( icnId, 1 ).empty() ) {
                 return fail( "castle button asset" );
             }
+        }
+
+        if ( Assets::getImage( ICN::KNIGHT_CASTLE_LEFT_FARM, 0 ).empty() || Assets::getImage( ICN::CASLWIND_EVIL, 0 ).empty()
+             || Assets::getImage( ICN::BUTTON_VIRTUAL_KEYBOARD_GOOD, 0 ).empty() ) {
+            return fail( "generated H2D and castle assets" );
         }
 
         const fheroes2::Sprite & monsterImage = Assets::getImage( ICN::MINI_MONSTER_IMAGE, 0 );
@@ -309,7 +324,8 @@ namespace
         }
 
         const Funds fundsBeforeBuilding = kingdom.GetFunds();
-        if ( !castle->BuyBuilding( buildingToBuy ) || !castle->isBuild( buildingToBuy ) || kingdom.GetFunds() == fundsBeforeBuilding ) {
+        const Funds buildingCost = PaymentConditions::BuyBuilding( castle->GetRace(), buildingToBuy );
+        if ( !castle->BuyBuilding( buildingToBuy ) || !castle->isBuild( buildingToBuy ) || !( kingdom.GetFunds() == fundsBeforeBuilding - buildingCost ) ) {
             return fail( "castle construction" );
         }
 
@@ -329,7 +345,7 @@ namespace
         const size_t heroCountBeforeRecruit = kingdom.GetHeroes().size();
         const Funds fundsBeforeRecruit = kingdom.GetFunds();
         if ( castle->RecruitHero( recruit ) != recruit || kingdom.GetHeroes().size() != heroCountBeforeRecruit + 1 || world.GetHero( *castle ) != recruit
-             || kingdom.GetFunds() == fundsBeforeRecruit ) {
+             || !( kingdom.GetFunds() == fundsBeforeRecruit - PaymentConditions::RecruitHero() ) || castle->AllowBuyHero() ) {
             return fail( "castle hero recruit" );
         }
 
@@ -530,6 +546,47 @@ namespace
 
         writeToConsole( "fheroes2 RV32 save and reload OK\n" );
 
+        const VecCastles & reloadedCastles = loadedHero->GetKingdom().GetCastles();
+        const auto castleWithDwelling = std::find_if( reloadedCastles.begin(), reloadedCastles.end(),
+                                                      []( const Castle * candidate ) { return candidate != nullptr && candidate->isBuild( DWELLING_MONSTER1 ); } );
+        if ( castleWithDwelling == reloadedCastles.end() ) {
+            return fail( "weekly creature growth setup" );
+        }
+
+        Castle & growthCastle = **castleWithDwelling;
+        const uint32_t creaturesBeforeWeek = growthCastle.getMonstersInDwelling( DWELLING_MONSTER1 );
+        while ( world.CountDay() < 8 ) {
+            world.NewDay();
+        }
+        const uint32_t creaturesAfterWeek = growthCastle.getMonstersInDwelling( DWELLING_MONSTER1 );
+        const bool isPlague = world.GetWeekType().GetType() == WeekName::PLAGUE;
+        if ( world.GetWeek() != 2 || world.GetDay() != 1 || ( isPlague ? creaturesAfterWeek > creaturesBeforeWeek : creaturesAfterWeek <= creaturesBeforeWeek ) ) {
+            return fail( "weekly creature growth" );
+        }
+
+        while ( world.CountDay() < 29 ) {
+            world.NewDay();
+        }
+        if ( world.GetMonth() != 2 || world.GetWeek() != 1 || world.GetDay() != 1 ) {
+            return fail( "monthly calendar rollover" );
+        }
+        writeToConsole( "fheroes2 weekly growth and monthly rollover OK\n" );
+
+        if ( AGG::isPoLResourceFilePresent() ) {
+            const auto expansionMap
+                = std::find_if( maps.begin(), maps.end(), []( const Maps::FileInfo & info ) { return info.version == GameVersion::PRICE_OF_LOYALTY; } );
+            if ( expansionMap == maps.end() ) {
+                return fail( "Price of Loyalty scenario lookup" );
+            }
+            settings.setCurrentMapInfo( *expansionMap );
+            settings.SetGameType( Game::TYPE_STANDARD );
+            settings.GetPlayers().SetStartGame();
+            if ( !world.LoadMapMP2( expansionMap->filename, false ) || Game::StartGame() != fheroes2::GameMode::CANCEL ) {
+                return fail( "Price of Loyalty scenario load" );
+            }
+            writeToConsole( "fheroes2 Price of Loyalty scenario loaded and rendered\n" );
+        }
+
         return 0;
     }
 #endif
@@ -569,8 +626,10 @@ int main()
 
     fheroes2::setGamePalette( palette );
     display.changePalette( nullptr, true );
+    Assets::updateLanguageDependentResources( fheroes2::SupportedLanguage::English, true );
     LocalEvent::initEventEngine();
     LocalEvent::Get().setGlobalMouseMotionEventHook( Cursor::updateCursorPosition );
+    Game::HotKeysLoad( {} );
 
     // The desktop default (5) renders up to 32 intermediate adventure-map
     // frames for every tile, which is far too expensive for the first
@@ -579,6 +638,7 @@ int main()
     // animation.  The player can lower it from System Options for comparison.
     if ( !configurationLoaded ) {
         settings.SetHeroesMoveSpeed( 10 );
+        settings.SetAIMoveSpeed( 10 );
         settings.SetBattleSpeed( 10 );
         settings.setBattleAutoResolve( false );
     }
@@ -604,12 +664,36 @@ int main()
         else if ( result == fheroes2::GameMode::NEW_STANDARD ) {
             result = Game::NewStandard();
         }
+        else if ( result == fheroes2::GameMode::CREDITS ) {
+            Game::ShowCredits( true );
+            writeToConsole( "fheroes2 RV32 Credits closed\n" );
+            result = fheroes2::GameMode::MAIN_MENU;
+        }
+        else if ( result == fheroes2::GameMode::HIGHSCORES_STANDARD || result == fheroes2::GameMode::HIGHSCORES_CAMPAIGN ) {
+            result = Game::DisplayHighScores( result == fheroes2::GameMode::HIGHSCORES_CAMPAIGN );
+            if ( result == fheroes2::GameMode::MAIN_MENU ) {
+                writeToConsole( "fheroes2 RV32 High Scores closed\n" );
+            }
+        }
+        else if ( result == fheroes2::GameMode::START_BATTLE_ONLY_MODE ) {
+            result = Game::StartBattleOnly();
+        }
         else if ( result == fheroes2::GameMode::START_GAME ) {
             writeToConsole( "Selected MP2 world loaded\n" );
             result = Game::StartGame();
         }
         else if ( result == fheroes2::GameMode::LOAD_GAME ) {
-            result = Game::Load( "/files/save/RV32SAVE.sav" );
+            settings.SetGameType( Game::TYPE_STANDARD );
+            const std::string path = Dialog::SelectFileLoad();
+            result = path.empty() ? fheroes2::GameMode::MAIN_MENU : Game::Load( path );
+            if ( result == fheroes2::GameMode::CANCEL ) {
+                result = fheroes2::GameMode::MAIN_MENU;
+            }
+            else if ( result == fheroes2::GameMode::START_GAME ) {
+                writeToConsole( "fheroes2 RV32 loaded save " );
+                writeToConsole( path.c_str() );
+                writeToConsole( "\n" );
+            }
         }
         else {
             break;

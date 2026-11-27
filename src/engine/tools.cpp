@@ -31,8 +31,10 @@
 #include <limits>
 #include <system_error>
 
+#if !defined( FHEROES2_PLATFORM_RV32 )
 #include <zconf.h>
 #include <zlib.h>
+#endif
 
 std::string StringTrim( std::string str )
 {
@@ -124,6 +126,17 @@ namespace fheroes2
 {
     uint32_t calculateCRC32( const uint8_t * data, const size_t length )
     {
+#if defined( FHEROES2_PLATFORM_RV32 )
+        uint32_t crc = 0xFFFFFFFFU;
+        for ( size_t i = 0; data != nullptr && i < length; ++i ) {
+            crc ^= data[i];
+            for ( int bit = 0; bit < 8; ++bit ) {
+                const uint32_t mask = 0U - ( crc & 1U );
+                crc = ( crc >> 1 ) ^ ( 0xEDB88320U & mask );
+            }
+        }
+        return ~crc;
+#else
         if ( length > std::numeric_limits<uInt>::max() ) {
             throw std::
                 system_error( std::make_error_code( std::errc::value_too_large ),
@@ -131,6 +144,7 @@ namespace fheroes2
         }
 
         return static_cast<uint32_t>( crc32( 0, data, static_cast<uInt>( length ) ) );
+#endif
     }
 
     void replaceStringEnding( std::string & output, const char * originalEnding, const char * correctedEnding )

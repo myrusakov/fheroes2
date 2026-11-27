@@ -439,6 +439,10 @@ void Game::HotKeysLoad( const std::string & filename )
 {
     initializeHotKeyEvents();
 
+    if ( filename.empty() ) {
+        return;
+    }
+
     bool isFilePresent = System::IsFile( filename );
     if ( isFilePresent ) {
         TinyConfig config( '=', '#' );

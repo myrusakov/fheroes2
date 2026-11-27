@@ -418,9 +418,9 @@ bool StreamFile::open( const std::string & fn, const std::string & mode )
     return !fail();
 }
 
-void StreamFile::close()
+bool StreamFile::close()
 {
-    _file.reset();
+    return !_file || std::fclose( _file.release() ) == 0;
 }
 
 size_t StreamFile::size()

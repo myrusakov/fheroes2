@@ -8,24 +8,32 @@
  *   (at your option) any later version.                                   *
  ***************************************************************************/
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "cursor.h"
 #include "dialog.h"
 #include "dialog_resolution.h"
+#include "dir.h"
 #include "game.h"
+#include "game_assets.h"
 #include "game_hotkeys.h"
 #include "game_io.h"
 #include "game_mode.h"
 #include "icn.h"
+#include "interface_list.h"
 #include "localevent.h"
 #include "maps_fileinfo.h"
 #include "screen.h"
 #include "settings.h"
 #include "system.h"
+#include "tools.h"
 #include "translations.h"
 #include "ui_button.h"
 #include "ui_dialog.h"
@@ -39,140 +47,285 @@ namespace fheroes2
 
 namespace
 {
-    constexpr std::array<const char *, 6> saveNames{ "SLOT1", "SLOT2", "SLOT3", "SLOT4", "QUICKSAV", "RV32SAVE" };
-    constexpr size_t writableSlotCount = 4;
-    constexpr int firstSlotAction = 100;
+    constexpr int32_t writableSlotCount = 1004;
+    constexpr int32_t quickSaveSlot = writableSlotCount + 1;
+    constexpr int32_t specialSaveSlot = writableSlotCount + 2;
 
-    std::array<const char *, saveNames.size()> getSlotNames( const int gameType )
+    const char * getSpecialSaveName( const int gameType )
     {
-        auto names = saveNames;
         if ( gameType & Game::TYPE_CAMPAIGN ) {
-            names.back() = "COMPLETE";
+            return "COMPLETE";
         }
-        else if ( gameType & Game::TYPE_HOTSEAT ) {
-            names.back() = "AUTOSAVE";
+        if ( gameType & Game::TYPE_HOTSEAT ) {
+            return "AUTOSAVE";
         }
-        return names;
+        return "RV32SAVE";
     }
 
-    std::string selectSaveSlot( const bool saving )
+    int32_t getSlotNumber( const std::string & path, const std::string_view extension, const std::string_view specialName )
+    {
+        const std::string filename = StringUpper( System::GetFileName( path ) );
+        const auto dot = filename.rfind( '.' );
+        if ( dot == std::string::npos || std::string_view( filename ).substr( dot ) != extension ) {
+            return 0;
+        }
+
+        const std::string_view stem( filename.data(), dot );
+        if ( stem == "QUICKSAV" ) {
+            return quickSaveSlot;
+        }
+        if ( stem == specialName ) {
+            return specialSaveSlot;
+        }
+        if ( stem.size() < 5 || stem.size() > 8 || stem.substr( 0, 4 ) != "SLOT" || stem[4] == '0' ) {
+            return 0;
+        }
+
+        int32_t number = 0;
+        for ( const char digit : stem.substr( 4 ) ) {
+            if ( digit < '0' || digit > '9' ) {
+                return 0;
+            }
+            number = number * 10 + digit - '0';
+        }
+        return number <= writableSlotCount ? number : 0;
+    }
+
+    ListFiles readSaveFiles()
+    {
+        ListFiles files;
+        files.ReadDir( Game::GetSaveDir(), "" );
+        return files;
+    }
+
+    struct SaveSlot
+    {
+        int32_t number;
+        std::string path{};
+        mutable std::optional<std::string> description{};
+        mutable bool readable{ false };
+
+        const std::string & getDescription() const
+        {
+            if ( !description ) {
+                Maps::FileInfo info;
+                readable = !path.empty() && Game::LoadSAV2FileInfo( path, info );
+                if ( readable ) {
+                    description = info.name + " (" + std::to_string( info.worldMonth ) + "/" + std::to_string( info.worldWeek ) + "/"
+                                  + std::to_string( info.worldDay ) + ")";
+                }
+                else {
+                    description = path.empty() ? _( "Empty" ) : _( "Unreadable" );
+                }
+            }
+
+            return *description;
+        }
+    };
+
+    class SaveSlotList final : public Interface::ListBox<SaveSlot>
+    {
+    public:
+        SaveSlotList( const fheroes2::Rect & pane, std::vector<SaveSlot> & slots, const bool evil, const int gameType )
+            : _background( fheroes2::Display::instance(), pane.x, pane.y, pane.width, pane.height )
+            , _specialLabel( gameType & Game::TYPE_CAMPAIGN ? _( "Campaign Progress" )
+                             : gameType & Game::TYPE_HOTSEAT ? _( "Auto Save" )
+                                                           : _( "Previous RV32 Save" ) )
+        {
+            const int32_t scrollbarX = pane.x + pane.width - 16;
+            const int icon = evil ? ICN::SCROLLE : ICN::SCROLL;
+            SetScrollButtonUp( icon, 0, 1, { scrollbarX + 1, pane.y + 1 } );
+            SetScrollButtonDn( icon, 2, 3, { scrollbarX + 1, pane.y + pane.height - 15 } );
+            setScrollBarArea( { scrollbarX + 3, pane.y + 19, 10, pane.height - 38 } );
+            setScrollBarImage( Assets::getImage( icon, 4 ) );
+            SetAreaItems( { pane.x, pane.y, pane.width - 20, pane.height } );
+            SetAreaMaxItems( pane.height / 20 );
+            SetListContent( slots );
+            updateScrollBarImage();
+        }
+
+        void RedrawItem( const SaveSlot & slot, const int32_t x, const int32_t y, const bool current ) override
+        {
+            auto & display = fheroes2::Display::instance();
+            const auto font = current ? fheroes2::FontType::smallYellow() : fheroes2::FontType::smallWhite();
+            std::string name = slot.number <= writableSlotCount ? std::string( _( "Slot" ) ) + " " + std::to_string( slot.number )
+                               : slot.number == quickSaveSlot  ? _( "Quick Save" )
+                                                               : _specialLabel;
+            fheroes2::Text( std::move( name ), font ).draw( x + 6, y + 4, display );
+            constexpr int32_t descriptionOffset = 126;
+            fheroes2::Text value( slot.getDescription(), font );
+            value.fitToOneRow( rtAreaItems.width - descriptionOffset - 4 );
+            value.draw( x + descriptionOffset, y + 4, display );
+        }
+
+        void RedrawBackground( const fheroes2::Point & ) override
+        {
+            _background.restore();
+        }
+
+        void ActionCurrentUp() override {}
+        void ActionCurrentDn() override {}
+        void ActionListSingleClick( SaveSlot & ) override {}
+        void ActionListPressRight( SaveSlot & ) override {}
+
+        void ActionListDoubleClick( SaveSlot & ) override
+        {
+            _accepted = true;
+        }
+
+        bool takeAcceptance()
+        {
+            return std::exchange( _accepted, false );
+        }
+
+    private:
+        fheroes2::ImageRestorer _background;
+        const char * _specialLabel;
+        bool _accepted{ false };
+    };
+
+    std::string selectSaveSlot( const bool saving, const ListFiles & files )
     {
         const CursorRestorer cursor( true, Cursor::POINTER );
         const std::string directory = Game::GetSaveDir();
         const std::string extension = Game::GetSaveFileExtension();
-        const auto modeSaveNames = getSlotNames( Settings::Get().GameType() );
-        const bool isCampaign = Settings::Get().isCampaignGameType();
-        const size_t slotCount = saving ? writableSlotCount : saveNames.size();
+        const std::string uppercaseExtension = StringUpper( extension );
+        const int gameType = Settings::Get().GameType();
+        const char * specialName = getSpecialSaveName( gameType );
 
-        std::array<std::string, saveNames.size()> paths;
-        std::array<Maps::FileInfo, saveNames.size()> saveInfo;
-        std::array<bool, saveNames.size()> exists{};
-        std::array<bool, saveNames.size()> valid{};
-        bool anyValid = false;
-        for ( size_t i = 0; i < slotCount; ++i ) {
-            paths[i] = System::concatPath( directory, std::string( modeSaveNames[i] ) + extension );
-            exists[i] = System::IsFile( paths[i] );
-            valid[i] = exists[i] && Game::LoadSAV2FileInfo( paths[i], saveInfo[i] );
-            anyValid = anyValid || valid[i];
+        std::vector<SaveSlot> slots;
+        if ( saving ) {
+            slots.reserve( writableSlotCount );
+            for ( int32_t number = 1; number <= writableSlotCount; ++number ) {
+                slots.push_back( { number } );
+            }
         }
 
-        if ( !saving && !anyValid ) {
-            fheroes2::showStandardTextMessage( _( "Load Game" ), _( "No readable save files to load." ), Dialog::OK );
+        for ( const std::string & file : files ) {
+            const int32_t number = getSlotNumber( file, uppercaseExtension, specialName );
+            if ( number == 0 ) {
+                continue;
+            }
+            if ( !saving ) {
+                slots.push_back( { number, file } );
+            }
+            else if ( number <= writableSlotCount ) {
+                slots[static_cast<size_t>( number - 1 )].path = file;
+            }
+        }
+
+        if ( slots.empty() ) {
+            fheroes2::showStandardTextMessage( _( "Load Game" ), _( "No saved games to load." ), Dialog::OK );
             return {};
         }
+        if ( !saving ) {
+            std::sort( slots.begin(), slots.end(), []( const SaveSlot & left, const SaveSlot & right ) { return left.number < right.number; } );
+        }
 
-        constexpr int32_t width = 360;
-        constexpr int32_t rowHeight = 40;
-        fheroes2::StandardWindow dialog( width, 80 + static_cast<int32_t>( slotCount ) * rowHeight, true );
+        fheroes2::StandardWindow dialog( 360, 302, true );
         const fheroes2::Rect & area = dialog.activeArea();
         fheroes2::Display & display = fheroes2::Display::instance();
         const fheroes2::Text title( saving ? _( "Select a slot to save" ) : _( "Select a saved game" ), fheroes2::FontType::normalYellow() );
         title.draw( area.x + ( area.width - title.width() ) / 2, area.y + 10, display );
 
-        fheroes2::ButtonGroup buttons;
-        for ( size_t i = 0; i < slotCount; ++i ) {
-            std::string label;
-            if ( i < writableSlotCount ) {
-                label = _( "Slot" );
-                label += " " + std::to_string( i + 1 );
+        const fheroes2::Rect pane( area.x + 10, area.y + 32, area.width - 20, 220 );
+        const bool evil = Settings::Get().isEvilInterfaceEnabled();
+        dialog.renderScrollbarBackground( { pane.x + pane.width - 16, pane.y, 16, pane.height }, evil );
+        SaveSlotList list( pane, slots, evil, gameType );
+        if ( saving ) {
+            const auto empty = std::find_if( slots.begin(), slots.end(), []( const SaveSlot & slot ) { return slot.path.empty(); } );
+            if ( empty != slots.end() ) {
+                list.SetCurrent( static_cast<size_t>( empty - slots.begin() ) );
             }
-            else {
-                if ( i == writableSlotCount ) {
-                    label = _( "Quick Save" );
-                }
-                else if ( isCampaign ) {
-                    label = _( "Campaign Progress" );
-                }
-                else {
-                    label = Settings::Get().IsGameType( Game::TYPE_HOTSEAT ) ? _( "Auto Save" ) : _( "Previous RV32 Save" );
-                }
-            }
-            fheroes2::ButtonSprite button;
-            const int32_t y = 28 + static_cast<int32_t>( i ) * rowHeight;
-            dialog.renderTextAdaptedButtonSprite( button, label.c_str(), { 12, y }, fheroes2::StandardWindow::Padding::TOP_LEFT );
-            if ( !saving && !valid[i] ) {
-                button.disable();
-            }
-            buttons.addButton( std::move( button ), firstSlotAction + static_cast<int>( i ) );
-
-            std::string description;
-            if ( valid[i] ) {
-                const Maps::FileInfo & info = saveInfo[i];
-                description = info.name + " (" + std::to_string( info.worldMonth ) + "/" + std::to_string( info.worldWeek ) + "/" + std::to_string( info.worldDay ) + ")";
-            }
-            else {
-                description = exists[i] ? _( "Unreadable" ) : _( "Empty" );
-            }
-            const int32_t textX = buttons.button( i ).area().x + buttons.button( i ).area().width + 12;
-            fheroes2::Text text( std::move( description ), fheroes2::FontType::smallWhite() );
-            text.fitToOneRow( area.x + area.width - 8 - textX );
-            text.draw( textX, area.y + y + 8, display );
         }
 
+        fheroes2::ButtonSprite okay;
+        dialog.renderTextAdaptedButtonSprite( okay, saving ? _( "Save" ) : _( "Load" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_LEFT );
         fheroes2::ButtonSprite cancel;
-        dialog.renderTextAdaptedButtonSprite( cancel, _( "Cancel" ), { 0, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_CENTER );
-        buttons.addButton( std::move( cancel ), Dialog::CANCEL );
-        buttons.draw();
-        dialog.render();
+        dialog.renderTextAdaptedButtonSprite( cancel, _( "Cancel" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_RIGHT );
+        fheroes2::ButtonSprite jump;
+        if ( saving ) {
+            dialog.renderTextAdaptedButtonSprite( jump, _( "Go to Slot" ), { 0, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_CENTER );
+        }
+
+        const auto redraw = [&]() {
+            list.Redraw();
+            if ( saving || list.GetCurrent().readable ) {
+                okay.enable();
+            }
+            else {
+                okay.disable();
+            }
+            okay.draw();
+            cancel.draw();
+            if ( saving ) {
+                jump.draw();
+            }
+            dialog.render();
+        };
+        redraw();
 
         LocalEvent & events = LocalEvent::Get();
         while ( events.HandleEvents() ) {
-            const int action = buttons.processEvents();
-            if ( action == Dialog::CANCEL ) {
+            okay.drawOnState( events.isMouseLeftButtonPressedAndHeldInArea( okay.area() ) );
+            cancel.drawOnState( events.isMouseLeftButtonPressedAndHeldInArea( cancel.area() ) );
+            if ( Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_CANCEL ) || events.MouseClickLeft( cancel.area() ) ) {
                 break;
             }
-            if ( action >= firstSlotAction ) {
-                return paths[static_cast<size_t>( action - firstSlotAction )];
+
+            if ( saving ) {
+                jump.drawOnState( events.isMouseLeftButtonPressedAndHeldInArea( jump.area() ) );
+                if ( events.MouseClickLeft( jump.area() ) ) {
+                    int32_t number = list.GetCurrent().number;
+                    if ( Dialog::SelectCount( _( "Go to Slot" ), 1, writableSlotCount, number ) ) {
+                        list.SetCurrent( static_cast<size_t>( number - 1 ) );
+                    }
+                    redraw();
+                    continue;
+                }
+            }
+
+            const bool listChanged = list.QueueEventProcessing();
+            if ( list.takeAcceptance() || Game::HotKeyPressEvent( Game::HotKeyEvent::DEFAULT_OKAY ) || events.MouseClickLeft( okay.area() ) ) {
+                const SaveSlot & slot = list.GetCurrent();
+                if ( saving ) {
+                    return slot.path.empty() ? System::concatPath( directory, "SLOT" + std::to_string( slot.number ) + extension ) : slot.path;
+                }
+                slot.getDescription();
+                if ( slot.readable ) {
+                    return slot.path;
+                }
+            }
+            if ( listChanged || list.IsNeedRedraw() ) {
+                redraw();
             }
         }
+
         return {};
     }
 }
 
 std::string Dialog::SelectFileSave()
 {
-    return selectSaveSlot( true );
+    return selectSaveSlot( true, readSaveFiles() );
 }
 
 std::string Dialog::SelectFileLoad()
 {
-    return selectSaveSlot( false );
+    return selectSaveSlot( false, readSaveFiles() );
 }
 
 fheroes2::GameMode Game::LoadGame()
 {
     constexpr std::array<int, 3> gameTypes{ TYPE_STANDARD, TYPE_CAMPAIGN, TYPE_HOTSEAT };
     const std::array<const char *, 3> labels{ _( "Standard Game" ), _( "Campaign Game" ), _( "Hot Seat" ) };
-    const std::string directory = GetSaveDir();
+    const ListFiles files = readSaveFiles();
     std::array<bool, gameTypes.size()> hasSave{};
     for ( size_t i = 0; i < gameTypes.size(); ++i ) {
-        const std::string extension = GetSaveFileExtension( gameTypes[i] );
-        for ( const char * name : getSlotNames( gameTypes[i] ) ) {
-            if ( System::IsFile( System::concatPath( directory, name + extension ) ) ) {
-                hasSave[i] = true;
-                break;
-            }
-        }
+        const std::string extension = StringUpper( GetSaveFileExtension( gameTypes[i] ) );
+        const std::string_view specialName = getSpecialSaveName( gameTypes[i] );
+        hasSave[i] = std::any_of( files.begin(), files.end(),
+                                  [&extension, specialName]( const std::string & file ) { return getSlotNumber( file, extension, specialName ) != 0; } );
     }
 
     int gameType = TYPE_STANDARD;
@@ -207,7 +360,7 @@ fheroes2::GameMode Game::LoadGame()
     }
 
     Settings::Get().SetGameType( gameType );
-    const std::string path = Dialog::SelectFileLoad();
+    const std::string path = selectSaveSlot( false, files );
     if ( path.empty() ) {
         return fheroes2::GameMode::MAIN_MENU;
     }

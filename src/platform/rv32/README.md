@@ -70,19 +70,20 @@ and action logic. At that speed an approved route is evaluated tile by tile but
 presented once at its final position instead of redrawing the full viewport
 after every tile. System Options can lower the speed for comparison.
 
-The port currently omits audio output, first-run dialogs and editor paths whose
-platform dependencies are not ported yet. FAT32 and Newlib writes now persist
+FAT32 and Newlib writes persist
 `/fheroes2.cfg` and the original game serializer's world/settings/game-over
 payload. The RV32 save stream is deliberately uncompressed to avoid spending
-guest instructions and ROM on zlib. Save offers four 8.3 slots. Quick Save
-uses `QUICKSAV.sav`. Both load menus also recognize the earlier
-`/files/save/RV32SAVE.sav`. The emulator must be started with
+guest instructions and ROM on zlib. Save offers slots 1–1004 per game type,
+with a scrollable list and **Go to Slot**. Load lists occupied slots and accepts
+existing numbered saves and the earlier `/files/save/RV32SAVE.sav`. Quick Save
+uses `QUICKSAV` with the extension for the current game type. Save files share
+the FAT32 volume's available space. The emulator must be started with
 `--disk-writeback` to retain these changes after it exits.
 
 The Standard Game scenario list includes Price of Loyalty MX2 maps when the
 disk contains the original expansion archive. Battle Only opens the original
-combat setup and battlefield. Credits and the standard high-score table are
-available from the main menu. Campaigns and multiplayer remain disabled.
+combat setup and battlefield. The main menu offers the original campaigns,
+local Hot Seat, Credits and High Scores.
 
 The RV32 guest uses the shared ICN processing and derived-image generators.
 The build unpacks the project's H2D image archive with Python 3 and embeds

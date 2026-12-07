@@ -240,15 +240,15 @@ namespace
         }
 
         fheroes2::ButtonSprite okay;
-        dialog.renderTextAdaptedButtonSprite( okay, saving ? _( "Save" ) : _( "Load" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_LEFT );
+        dialog.renderTextAdaptedButtonSprite( okay, saving ? _( "SAVE" ) : _( "LOAD" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_LEFT );
         fheroes2::ButtonSprite cancel;
-        dialog.renderTextAdaptedButtonSprite( cancel, _( "Cancel" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_RIGHT );
+        dialog.renderTextAdaptedButtonSprite( cancel, _( "CANCEL" ), { 12, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_RIGHT );
         fheroes2::ButtonSprite jump;
         if ( saving ) {
-            dialog.renderTextAdaptedButtonSprite( jump, _( "Go to Slot" ), { 0, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_CENTER );
+            dialog.renderTextAdaptedButtonSprite( jump, _( "GO TO SLOT" ), { 0, 10 }, fheroes2::StandardWindow::Padding::BOTTOM_CENTER );
         }
 
-        const auto redraw = [&]() {
+        const auto redraw = [&]( const fheroes2::Rect & roi ) {
             list.Redraw();
             if ( saving || list.GetCurrent().readable ) {
                 okay.enable();
@@ -261,9 +261,9 @@ namespace
             if ( saving ) {
                 jump.draw();
             }
-            dialog.render();
+            display.render( roi );
         };
-        redraw();
+        redraw( { 0, 0, display.width(), display.height() } );
 
         LocalEvent & events = LocalEvent::Get();
         while ( events.HandleEvents() ) {
@@ -280,7 +280,7 @@ namespace
                     if ( Dialog::SelectCount( _( "Go to Slot" ), 1, writableSlotCount, number ) ) {
                         list.SetCurrent( static_cast<size_t>( number - 1 ) );
                     }
-                    redraw();
+                    redraw( dialog.totalArea() );
                     continue;
                 }
             }
@@ -297,7 +297,7 @@ namespace
                 }
             }
             if ( listChanged || list.IsNeedRedraw() ) {
-                redraw();
+                redraw( dialog.totalArea() );
             }
         }
 
@@ -318,7 +318,7 @@ std::string Dialog::SelectFileLoad()
 fheroes2::GameMode Game::LoadGame()
 {
     constexpr std::array<int, 3> gameTypes{ TYPE_STANDARD, TYPE_CAMPAIGN, TYPE_HOTSEAT };
-    const std::array<const char *, 3> labels{ _( "Standard Game" ), _( "Campaign Game" ), _( "Hot Seat" ) };
+    const std::array<const char *, 3> labels{ _( "STANDARD GAME" ), _( "CAMPAIGN GAME" ), _( "HOT SEAT" ) };
     const ListFiles files = readSaveFiles();
     std::array<bool, gameTypes.size()> hasSave{};
     for ( size_t i = 0; i < gameTypes.size(); ++i ) {
@@ -331,7 +331,7 @@ fheroes2::GameMode Game::LoadGame()
     int gameType = TYPE_STANDARD;
     if ( hasSave[1] || hasSave[2] ) {
         const CursorRestorer cursor( true, Cursor::POINTER );
-        fheroes2::ButtonGroup modes( { labels[0], labels[1], labels[2], _( "Cancel" ) } );
+        fheroes2::ButtonGroup modes( { labels[0], labels[1], labels[2], _( "CANCEL" ) } );
         fheroes2::StandardWindow window( modes, true, 0 );
         for ( size_t i = 0; i < gameTypes.size(); ++i ) {
             if ( !hasSave[i] ) {
@@ -339,7 +339,7 @@ fheroes2::GameMode Game::LoadGame()
             }
         }
         window.renderSymmetricButtons( modes, 0, true );
-        window.render();
+        fheroes2::Display::instance().render();
         gameType = 0;
         LocalEvent & events = LocalEvent::Get();
         while ( gameType == 0 && events.HandleEvents() ) {

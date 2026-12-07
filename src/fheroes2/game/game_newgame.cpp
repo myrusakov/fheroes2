@@ -61,6 +61,7 @@
 #if !defined( FHEROES2_PLATFORM_RV32 )
 #include "smk_decoder.h"
 #endif
+#include "tools.h"
 #include "translations.h"
 #include "ui_button.h"
 #include "ui_dialog.h"
@@ -152,16 +153,22 @@ namespace
     fheroes2::GameMode selectStaticCampaign( const std::vector<int> & campaignIds, const std::vector<Game::HotKeyEvent> & hotkeys )
     {
         const CursorRestorer cursorRestorer( true, Cursor::POINTER );
-        std::vector<const char *> labels;
+        std::vector<std::string> campaignNames;
+        campaignNames.reserve( campaignIds.size() );
         for ( const int id : campaignIds ) {
-            labels.push_back( Campaign::getCampaignName( id ) );
+            campaignNames.push_back( StringUpper( Campaign::getCampaignName( id ) ) );
         }
-        labels.push_back( _( "Cancel" ) );
+        std::vector<const char *> labels;
+        labels.reserve( campaignNames.size() + 1 );
+        for ( const std::string & name : campaignNames ) {
+            labels.push_back( name.c_str() );
+        }
+        labels.push_back( _( "CANCEL" ) );
 
         fheroes2::ButtonGroup buttons( labels );
         fheroes2::StandardWindow window( buttons, true, 0 );
         window.renderSymmetricButtons( buttons, 0, true );
-        window.render();
+        fheroes2::Display::instance().render();
 
         LocalEvent & events = LocalEvent::Get();
         while ( events.HandleEvents() ) {
